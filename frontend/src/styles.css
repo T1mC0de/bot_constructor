@@ -143,8 +143,9 @@ button.primary:hover:not(:disabled) {
 }
 
 .tabs [role='tab'][aria-selected='true'] {
-  border-color: var(--border);
+  border-color: var(--accent);
   background: var(--surface);
+  color: var(--accent);
   font-weight: 600;
 }
 
