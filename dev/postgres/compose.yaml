@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: bot_constructor_test
+      POSTGRES_USER: bot_test
+      POSTGRES_PASSWORD: local-test-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bot_test", "-d", "bot_constructor_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+networks:
+  default:
+    internal: true
