@@ -54,3 +54,27 @@ test('switches tabs, keeps survey edits and reloads orders', async () => {
   await screen.findByText('Заявок пока нет')
   expect(ordersRequests()).toBe(2)
 })
+
+test('moves tab focus without loading orders until activation', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  const survey = screen.getByRole('tab', { name: 'Анкета' })
+  const orders = screen.getByRole('tab', { name: 'Заявки' })
+  await screen.findByLabelText('Приветствие')
+
+  await user.tab()
+  expect(survey).toHaveFocus()
+  expect(document.getElementById(orders.getAttribute('aria-controls')!)).toHaveAttribute('hidden')
+
+  await user.keyboard('{ArrowLeft}')
+  expect(orders).toHaveFocus()
+  expect(survey).toHaveAttribute('aria-selected', 'true')
+  expect(ordersRequests()).toBe(0)
+  await user.keyboard('{Home}')
+  expect(survey).toHaveFocus()
+  await user.keyboard('{End}{Enter}')
+  expect(orders).toHaveFocus()
+  expect(orders).toHaveAttribute('aria-selected', 'true')
+  expect(await screen.findByText('Заявок пока нет')).toBeVisible()
+  expect(ordersRequests()).toBe(1)
+})

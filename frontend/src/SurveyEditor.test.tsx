@@ -202,6 +202,7 @@ test('shows server errors at their fields', async () => {
   expect(alert).toHaveTextContent('неизвестное поле "title"')
   expect(within(questionItems()[1]).getByText('текст отклонён сервером')).toBeInTheDocument()
   expect(within(questionItems()[1]).getByLabelText('Текст')).toHaveAttribute('aria-invalid', 'true')
+  expect(within(questionItems()[1]).getByLabelText('Текст')).toHaveAccessibleDescription(/.+/)
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
