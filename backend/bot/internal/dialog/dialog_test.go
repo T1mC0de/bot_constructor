@@ -186,3 +186,53 @@ func TestSessionStoreFailure(t *testing.T) {
 	c.send("/start", TextError)
 	c.send("ответ", TextError)
 }
+
+func TestInterleavedChatsKeepSeparateAnswers(t *testing.T) {
+	backend := &fakeBackend{survey: coreapi.Survey{
+		Greeting: "Начнём",
+		Questions: []coreapi.Question{
+			{ID: "item", Text: "Какой товар?"},
+			{ID: "count", Text: "Сколько?"},
+		},
+	}}
+	d := New(backend, session.NewMemory())
+	ctx := context.Background()
+	send := func(chatID, userID int64, text string, want ...string) {
+		t.Helper()
+		got := d.Handle(ctx, Message{ChatID: chatID, UserID: userID, Text: text})
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("chat %d, message %q: got %q, want %q", chatID, text, got, want)
+		}
+	}
+
+	send(10, 7, "/start", "Начнём", "Какой товар?")
+	send(10, 7, "торт", "Сколько?")
+	send(20, 7, "/start", "Начнём", "Какой товар?")
+	send(20, 7, "пирог", "Сколько?")
+	if len(backend.orders) != 0 {
+		t.Fatalf("orders persisted before the final response: %+v", backend.orders)
+	}
+
+	send(20, 7, "2", "Заявка №1 отправлена")
+	send(10, 7, "1", "Заявка №2 отправлена")
+	send(20, 7, "3", TextPressStart)
+	if len(backend.orders) != 2 {
+		t.Fatalf("got %d orders, want 2", len(backend.orders))
+	}
+
+	want := [][]coreapi.Answer{
+		{
+			{QuestionID: "item", QuestionText: "Какой товар?", Answer: "пирог"},
+			{QuestionID: "count", QuestionText: "Сколько?", Answer: "2"},
+		},
+		{
+			{QuestionID: "item", QuestionText: "Какой товар?", Answer: "торт"},
+			{QuestionID: "count", QuestionText: "Сколько?", Answer: "1"},
+		},
+	}
+	for i, order := range backend.orders {
+		if !reflect.DeepEqual(order.Answers, want[i]) {
+			t.Errorf("order %d: answers = %+v, want %+v", order.ID, order.Answers, want[i])
+		}
+	}
+}
