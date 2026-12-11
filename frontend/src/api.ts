@@ -22,7 +22,7 @@ export interface Order {
   received_at: string // RFC 3339, UTC
   tg_user_id: number
   username: string // without "@"; may be empty
-  answers: Answer[]
+  answers: Answer[] | null
 }
 
 // FieldError is one problem in a survey. field is a path like "greeting" or
