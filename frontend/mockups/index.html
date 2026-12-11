@@ -18,6 +18,7 @@
           <option value="editor-loading">Загрузка анкеты</option>
           <option value="editor-invalid">Ошибка в поле</option>
           <option value="editor-saving">Сохранение</option>
+          <option value="editor-save-error">Ошибка сохранения анкеты</option>
           <option value="editor-saved">Анкета сохранена</option>
           <option value="editor-error">Анкета недоступна</option>
         </optgroup>
@@ -25,6 +26,7 @@
           <option value="orders">Список заявок</option>
           <option value="orders-empty">Заявок пока нет</option>
           <option value="orders-loading">Загрузка заявок</option>
+          <option value="orders-refreshing">Обновление списка заявок</option>
           <option value="orders-error">Заявки недоступны</option>
         </optgroup>
         <optgroup label="Будущие экраны">
@@ -46,11 +48,11 @@
     </header>
 
     <main class="shell">
-      <div class="heading" data-show="editor editor-empty editor-loading editor-invalid editor-saving editor-saved editor-error">
+      <div class="heading" data-show="editor editor-empty editor-loading editor-invalid editor-saving editor-saved editor-save-error editor-error">
         <h1>Анкета для покупателей</h1>
         <p>Настройте приветствие и вопросы, которые бот задаст покупателю в Telegram.</p>
       </div>
-      <div class="heading" data-show="orders orders-empty orders-loading orders-error" hidden>
+      <div class="heading" data-show="orders orders-empty orders-loading orders-error orders-refreshing" hidden>
         <h1>Заявки покупателей</h1>
         <p>Новые заявки появляются в начале списка.</p>
       </div>
@@ -65,10 +67,11 @@
         <button type="button" data-show="orders-error" data-go="orders" hidden>Повторить</button>
       </section>
 
+      <p class="error notice" role="alert" data-show="editor-save-error" hidden>Не удалось сохранить анкету. Ваши изменения остались в форме. Повторите сохранение.</p>
       <p class="notice" role="status" data-show="editor-saved" hidden>Анкета сохранена.</p>
       <p class="error notice" role="alert" data-show="editor-invalid" hidden>Заполните отмеченное поле, чтобы сохранить анкету.</p>
 
-      <form data-show="editor editor-empty editor-invalid editor-saving editor-saved">
+      <form data-show="editor editor-empty editor-invalid editor-saving editor-saved editor-save-error">
         <fieldset id="editor-fields">
           <section class="card">
             <h2><label for="greeting">Приветствие</label></h2>
@@ -80,7 +83,7 @@
             <h2>Вопросы</h2>
             <p class="muted">Бот задаёт их в том порядке, в котором они расположены здесь.</p>
             <p class="card muted" data-show="editor-empty" hidden>Добавьте первый вопрос для покупателя.</p>
-            <ol data-show="editor editor-invalid editor-saving editor-saved">
+            <ol data-show="editor editor-invalid editor-saving editor-saved editor-save-error">
               <li class="card">
                 <div class="question-field">
                   <label for="question-text">Текст вопроса</label>
@@ -108,10 +111,11 @@
         <button type="button" data-go="editor">Открыть анкету</button>
       </section>
 
-      <section data-show="orders" hidden>
+      <section data-show="orders orders-refreshing" hidden>
         <div class="row orders-toolbar">
           <span class="muted">1 заявка</span>
-          <button type="button" data-go="orders-loading">Обновить</button>
+          <button type="button" data-show="orders" data-go="orders-refreshing">Обновить</button>
+          <p class="muted" role="status" data-show="orders-refreshing" hidden>Обновляем заявки…</p>
         </div>
         <article class="card">
           <header class="row order-header">

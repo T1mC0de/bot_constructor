@@ -146,6 +146,7 @@ textarea { min-height: 6rem; margin-top: var(--space-3); resize: vertical; }
 
 .orders-toolbar { justify-content: space-between; margin-bottom: var(--space-3); }
 .order-header { justify-content: space-between; margin-bottom: var(--space-3); }
+.card dd { overflow-wrap: anywhere; }
 
 .loading { color: var(--muted); }
 
