@@ -190,7 +190,7 @@ export default function SurveyEditor() {
       )}
 
       <fieldset disabled={saving}>
-        <div className="field">
+        <div className="ui-card field">
           <label htmlFor="greeting">Приветствие</label>
           <textarea
             id="greeting"
