@@ -40,8 +40,13 @@ migrate() {
     -database 'postgres://bot_test:local-test-only@127.0.0.1:5432/bot_constructor_test?sslmode=disable' "$@"
 }
 
+psql_in_test_db() {
+  docker exec -i "$container" psql -X -U bot_test -d bot_constructor_test -Atq -v ON_ERROR_STOP=1 "$@"
+}
+
 migrate up
 migrate up
+psql_in_test_db < "$script_dir/check-schema.sql"
 (
   cd "$script_dir/../../backend"
   address=$(docker port "$container" 5432/tcp)
@@ -49,7 +54,8 @@ migrate up
     go run ./core/cmd/postgres-spike
 )
 migrate down 1
-result=$(docker exec "$container" psql -X -U bot_test -d bot_constructor_test -Atqc \
-  "SELECT to_regclass('public.spike_orders') IS NULL")
+result=$(psql_in_test_db -c "SELECT to_regclass('public.spike_orders') IS NULL")
 test "$result" = t
+migrate up
+test "$(psql_in_test_db -c 'SELECT count(*) FROM spike_orders')" = 0
 printf 'Migration apply, repeat and rollback verified\n'
