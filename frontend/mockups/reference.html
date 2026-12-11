@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Мудборд кабинета продавца</title>
+    <link rel="stylesheet" href="../src/brand.css">
+    <link rel="stylesheet" href="../src/tokens.css">
+    <link rel="stylesheet" href="../src/styles.css">
+    <style>
+      .examples {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+        gap: var(--space-4);
+        margin: var(--space-6) 0;
+      }
+      .swatch {
+        padding: var(--space-2) var(--space-3);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+      .swatch + .swatch { margin-top: var(--space-2); }
+      .swatch.surface { background: var(--bg); }
+      .swatch.action { background: var(--accent); color: var(--accent-text); }
+      .example-status { padding: var(--space-2); }
+      .example-status.error { background: var(--error-bg); }
+      .example-status.success { background: var(--ok-bg); color: var(--ok); }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <h1>Мудборд кабинета продавца</h1>
+      <p class="hint">Иерархия слайдов 1, 2, 5 и 7 в компонентах BotKonstructor.</p>
+      <div class="examples">
+        <section class="ui-card">
+          <h2>Иерархия</h2>
+          <p>Анкета для покупателей</p>
+          <p class="hint">Название экрана, название раздела и пояснение читаются по порядку.</p>
+        </section>
+        <section class="ui-card">
+          <h2>Карточки</h2>
+          <p>Приветствие, вопрос и заявка образуют отдельные блоки.</p>
+          <p class="hint">Одинаковая граница и отступ задают общий ритм.</p>
+        </section>
+        <section class="ui-card">
+          <h2>Палитра</h2>
+          <p class="swatch surface">Поверхность страницы и основной текст</p>
+          <p class="swatch action">Основное действие</p>
+        </section>
+        <section class="ui-card">
+          <h2>Состояния</h2>
+          <p class="example-status error">Заполните текст вопроса.</p>
+          <p class="example-status success">Анкета сохранена.</p>
+          <p class="hint">Каждое сообщение описывает результат или следующий шаг.</p>
+        </section>
+      </div>
+      <a href="./">Открыть макеты кабинета</a>
+    </main>
+  </body>
+</html>
