@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru" data-screen="editor">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Макеты кабинета продавца</title>
+    <link rel="stylesheet" href="./screen.css">
+    <script type="module" src="./screen.js"></script>
+  </head>
+  <body>
+    <aside class="preview" aria-label="Управление макетом">
+      <label for="scenario">Состояние макета</label>
+      <select id="scenario">
+        <optgroup label="Анкета">
+          <option value="editor">Анкета с вопросами</option>
+          <option value="editor-empty">Новая анкета</option>
+          <option value="editor-loading">Загрузка анкеты</option>
+          <option value="editor-invalid">Ошибка в поле</option>
+          <option value="editor-saving">Сохранение</option>
+          <option value="editor-saved">Анкета сохранена</option>
+          <option value="editor-error">Анкета недоступна</option>
+        </optgroup>
+        <optgroup label="Заявки">
+          <option value="orders">Список заявок</option>
+          <option value="orders-empty">Заявок пока нет</option>
+          <option value="orders-loading">Загрузка заявок</option>
+          <option value="orders-error">Заявки недоступны</option>
+        </optgroup>
+        <optgroup label="Будущие экраны">
+          <option value="register">Регистрация</option>
+          <option value="connect">Подключение бота</option>
+          <option value="publish">Публикация анкеты</option>
+        </optgroup>
+      </select>
+    </aside>
+
+    <header class="site-header">
+      <div class="shell header-layout">
+        <div class="wordmark">Конструктор ботов</div>
+        <nav aria-label="Кабинет продавца">
+          <button type="button" class="tab" data-go="editor" aria-current="page">Анкета</button>
+          <button type="button" class="tab" data-go="orders">Заявки</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="shell">
+      <div class="heading" data-show="editor editor-empty editor-loading editor-invalid editor-saving editor-saved editor-error">
+        <h1>Анкета для покупателей</h1>
+        <p>Настройте приветствие и вопросы, которые бот задаст покупателю в Telegram.</p>
+      </div>
+      <div class="heading" data-show="orders orders-empty orders-loading orders-error" hidden>
+        <h1>Заявки покупателей</h1>
+        <p>Новые заявки появляются в начале списка.</p>
+      </div>
+
+      <p class="card loading" role="status" data-show="editor-loading orders-loading" hidden>Загрузка…</p>
+
+      <section class="card error" role="alert" data-show="editor-error orders-error" hidden>
+        <h2 data-show="editor-error" hidden>Не удалось загрузить анкету</h2>
+        <h2 data-show="orders-error" hidden>Не удалось загрузить заявки</h2>
+        <p>Проверьте подключение и повторите попытку.</p>
+        <button type="button" data-show="editor-error" data-go="editor" hidden>Повторить</button>
+        <button type="button" data-show="orders-error" data-go="orders" hidden>Повторить</button>
+      </section>
+
+      <p class="notice" role="status" data-show="editor-saved" hidden>Анкета сохранена.</p>
+      <p class="error notice" role="alert" data-show="editor-invalid" hidden>Заполните отмеченное поле, чтобы сохранить анкету.</p>
+
+      <form data-show="editor editor-empty editor-invalid editor-saving editor-saved">
+        <fieldset id="editor-fields">
+          <section class="card">
+            <h2><label for="greeting">Приветствие</label></h2>
+            <p class="muted" id="greeting-hint">Покупатель увидит это сообщение перед первым вопросом.</p>
+            <textarea id="greeting" rows="3" aria-describedby="greeting-hint">Здравствуйте! Ответьте на пару вопросов, чтобы оформить заявку.</textarea>
+          </section>
+
+          <section class="questions">
+            <h2>Вопросы</h2>
+            <p class="muted">Бот задаёт их в том порядке, в котором они расположены здесь.</p>
+            <p class="card muted" data-show="editor-empty" hidden>Добавьте первый вопрос для покупателя.</p>
+            <ol data-show="editor editor-invalid editor-saving editor-saved">
+              <li class="card">
+                <div class="question-field">
+                  <label for="question-text">Текст вопроса</label>
+                  <input id="question-text" value="Какой товар вас интересует?">
+                  <p class="field-error" id="question-error" data-show="editor-invalid" hidden>Напишите текст вопроса.</p>
+                </div>
+                <div class="row question-actions">
+                  <button type="button" disabled aria-label="Переместить вопрос выше">↑</button>
+                  <button type="button" disabled aria-label="Переместить вопрос ниже">↓</button>
+                  <button type="button" data-go="editor-empty">Удалить</button>
+                </div>
+              </li>
+            </ol>
+          </section>
+          <div class="row actions">
+            <button type="button" data-go="editor">Добавить вопрос</button>
+            <button class="primary" type="submit" id="save">Сохранить анкету</button>
+          </div>
+        </fieldset>
+      </form>
+
+      <section class="card empty" data-show="orders-empty" hidden>
+        <h2>Заявок пока нет</h2>
+        <p>Здесь появятся ответы покупателей после прохождения анкеты.</p>
+        <button type="button" data-go="editor">Открыть анкету</button>
+      </section>
+
+      <section data-show="orders" hidden>
+        <div class="row orders-toolbar">
+          <span class="muted">1 заявка</span>
+          <button type="button" data-go="orders-loading">Обновить</button>
+        </div>
+        <article class="card">
+          <header class="row order-header">
+            <h2>Заявка №42</h2>
+            <time class="muted" datetime="2026-12-10T14:30:00+03:00">10 декабря, 14:30</time>
+          </header>
+          <dl>
+            <dt>Какой товар вас интересует?</dt>
+            <dd>Синий керамический набор</dd>
+          </dl>
+        </article>
+      </section>
+      <p class="mockup-note" role="note" data-show="register connect publish" hidden>Макет будущего экрана</p>
+
+      <section data-show="register" hidden>
+        <div class="heading" data-show="register" hidden>
+          <h1>Создайте кабинет продавца</h1>
+          <p>В кабинете можно подготовить анкету и получать заявки от покупателей.</p>
+        </div>
+        <div class="card future-panel">
+          <div class="future-field">
+            <label for="sample-email">Электронная почта</label>
+            <input id="sample-email" type="email" value="seller@example.invalid" readonly>
+          </div>
+          <div class="future-field">
+            <label for="sample-password">Пароль</label>
+            <input id="sample-password" type="password" value="sample-placeholder" readonly>
+          </div>
+          <div class="row future-actions">
+            <button type="button" class="primary" data-go="connect">Далее в макете</button>
+          </div>
+        </div>
+      </section>
+
+      <section data-show="connect" hidden>
+        <div class="heading" data-show="connect" hidden>
+          <h1>Подключите бота Telegram</h1>
+          <p>Создайте бота через BotFather и сохраните выданный им токен.</p>
+        </div>
+        <div class="card future-panel">
+          <div class="future-field">
+            <label for="sample-token">Токен бота</label>
+            <input id="sample-token" type="password" value="sample-placeholder" aria-describedby="token-hint" readonly>
+            <p class="muted" id="token-hint">В макете используется пример. Рабочий токен вводится в кабинете после запуска функции.</p>
+          </div>
+          <div class="row future-actions">
+            <button type="button" data-go="register">Назад</button>
+            <button type="button" class="primary" data-go="publish">Далее в макете</button>
+          </div>
+        </div>
+      </section>
+
+      <section data-show="publish" hidden>
+        <div class="heading" data-show="publish" hidden>
+          <h1>Подготовьте анкету к публикации</h1>
+          <p>После публикации покупатели смогут ответить на вопросы в Telegram.</p>
+        </div>
+        <div class="card future-panel">
+          <h2>Проверка перед публикацией</h2>
+          <dl class="publication">
+            <div class="row"><dt>Бот</dt><dd>Подключён в примере</dd></div>
+            <div class="row"><dt>Анкета</dt><dd>Есть приветствие и вопрос</dd></div>
+          </dl>
+          <div class="row future-actions">
+            <button type="button" data-go="connect">Назад</button>
+            <button type="button" class="primary" disabled>Опубликовать анкету</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
