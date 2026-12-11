@@ -12,7 +12,7 @@ const tabs = document.querySelectorAll('.tab')
 const sampleGreeting = greeting.value
 const sampleQuestion = question.value
 
-function show(screen) {
+function show(screen, { keepDraft = false } = {}) {
   picker.value = screen
   document.documentElement.dataset.screen = screen
   for (const { element, screens } of sections) {
@@ -31,8 +31,10 @@ function show(screen) {
   const invalid = screen === 'editor-invalid'
   const saving = screen === 'editor-saving'
   const empty = screen === 'editor-empty'
-  greeting.value = empty ? '' : sampleGreeting
-  question.value = invalid ? '' : sampleQuestion
+  if (!keepDraft) {
+    greeting.value = empty ? '' : sampleGreeting
+    question.value = invalid ? '' : sampleQuestion
+  }
   question.setAttribute('aria-invalid', String(invalid))
   if (invalid) {
     question.setAttribute('aria-describedby', 'question-error')
@@ -42,7 +44,11 @@ function show(screen) {
   editor.disabled = saving
   save.disabled = empty
   save.setAttribute('aria-busy', String(saving))
-  save.textContent = saving ? 'Сохранение…' : 'Сохранить анкету'
+  if (saving) {
+    save.textContent = 'Сохранение…'
+  } else {
+    save.textContent = screen === 'editor-save-error' ? 'Повторить сохранение' : 'Сохранить анкету'
+  }
 }
 
 picker.addEventListener('change', () => show(picker.value))
@@ -56,6 +62,8 @@ document.addEventListener('click', (event) => {
 })
 document.querySelector('form').addEventListener('submit', (event) => {
   event.preventDefault()
-  show(question.value.trim() ? 'editor-saved' : 'editor-invalid')
+  const valid = question.value.trim() !== ''
+  show(valid ? 'editor-saved' : 'editor-invalid', { keepDraft: true })
+  if (!valid) question.focus()
 })
 show(picker.value)
