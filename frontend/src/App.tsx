@@ -15,7 +15,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Конструктор ботов</h1>
+        <h1 className="brand-wordmark">Конструктор ботов</h1>
         <nav className="tabs" role="tablist" aria-label="Разделы">
           {tabs.map((t) => (
             <button

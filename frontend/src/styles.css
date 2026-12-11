@@ -1,10 +1,11 @@
 :root {
-  --text: #1f2328;
-  --muted: #656d76;
-  --bg: #f6f8fa;
+  --text: #142c29;
+  --muted: #49615b;
+  --bg: #f2f7f5;
   --surface: #ffffff;
-  --border: #d0d7de;
-  --accent: #0969da;
+  --border: #bdcdc7;
+  --accent: #0f625b;
+  --accent-hover: #0a4e48;
   --accent-text: #ffffff;
   --error: #cf222e;
   --error-bg: #ffebe9;
@@ -97,8 +98,8 @@ button.primary {
 }
 
 button.primary:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.1);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 /* Layout */
@@ -116,6 +117,20 @@ button.primary:hover:not(:disabled) {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 24px;
+}
+
+.brand-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.brand-wordmark::before {
+  content: '';
+  flex: 0 0 32px;
+  height: 32px;
+  background: url('/favicon.svg') center / contain no-repeat;
 }
 
 .tabs {
