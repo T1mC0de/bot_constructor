@@ -4,21 +4,50 @@
 
 ## Backend
 
-- `backend/core` — API для продавцов: загрузка анкеты, список заявок. Данные хранятся в JSON-файлах.
+- `backend/core` — API для продавцов: загрузка анкеты, список заявок. Данные хранятся в PostgreSQL.
 - `backend/bot` — Telegram-бот: задаёт вопросы анкеты и отправляет заявку в core.
 
 ## Запуск
 
+Создайте базу PostgreSQL, задайте `DATABASE_URL` и примените миграции из корня
+репозитория установленной командой [golang-migrate](https://github.com/golang-migrate/migrate).
+Core требует применённую схему.
+
+```bash
+migrate -path backend/core/migrations -database "$DATABASE_URL" up
+```
+
 ```bash
 cd backend
-cp .env.example .env   # вписать TELEGRAM_BOT_TOKEN
+cp .env.example .env   # вписать DATABASE_URL и TELEGRAM_BOT_TOKEN
 make run
 ```
 
 Загрузить анкету: `core/scripts/upload_survey.sh core/examples/survey_v1.json`.
 Скачать заявки: `core/scripts/download_orders.sh`.
 
-Тесты: `make test`.
+Тесты: `make test`. Проверка PostgreSQL запускается из корня командой
+`./dev/postgres-store/check.sh` и использует временный Docker-контейнер.
+
+### Перенос старых JSON-файлов
+
+Остановите старый core, сохраните копию исходных JSON-файлов и примените
+миграции к пустой базе. Из `backend` выполните:
+
+```bash
+make import-json SURVEY_FILE=data/survey.json ORDERS_FILE=data/orders.json
+```
+
+Для пробного прогона на отдельной пустой базе используйте
+`make import-json SURVEY_FILE=core/examples/survey_v1.json ORDERS_FILE=core/examples/orders_v1.json`.
+Импорт сохраняет ID, время, тексты ответов и их порядок. PostgreSQL назначает
+новые ID после максимального перенесённого ID. Импорт выполняется одной
+транзакцией и отказывается менять непустую базу. Исходные файлы используются
+только для чтения.
+
+Начальная схема хранит одну текущую анкету и снимки формулировок в ответах.
+Владельцы и версии появятся отдельной миграцией. Пока core следует запускать
+на loopback, как задано в примере конфигурации.
 
 ## Проверки из чистого checkout
 

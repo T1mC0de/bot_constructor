@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: run run-core run-bot build test lint
+.PHONY: run run-core run-bot build test lint import-json
 
 # Start core and the bot together. Ctrl+C stops both.
 run: build
@@ -10,6 +10,9 @@ run: build
 
 run-core: ## Only the core (HTTP API + storage)
 	go run ./core/cmd/core
+
+import-json: ## Import existing files into an empty PostgreSQL Store
+	go run ./core/cmd/core import-json
 
 run-bot: ## Only the bot
 	go run ./bot/cmd/bot

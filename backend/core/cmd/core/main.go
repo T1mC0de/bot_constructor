@@ -9,12 +9,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/T1mC0de/bot_constructor/backend/core/internal/api"
-	"github.com/T1mC0de/bot_constructor/backend/core/internal/storage/jsonfile"
+	"github.com/T1mC0de/bot_constructor/backend/core/internal/storage/postgres"
 )
 
 func main() {
@@ -26,27 +25,39 @@ func main() {
 
 func run() error {
 	addr := getenv("HTTP_ADDR", "localhost:8080")
-	surveyFile := getenv("SURVEY_FILE", "data/survey.json")
-	ordersFile := getenv("ORDERS_FILE", "data/orders.json")
+	if len(os.Args) > 2 || (len(os.Args) == 2 && os.Args[1] != "import-json") {
+		return errors.New("usage: core [import-json]")
+	}
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		return errors.New("DATABASE_URL is required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	store, err := postgres.Open(ctx, dsn)
+	cancel()
+	if err != nil {
+		return err
+	}
+	defer store.Close()
 
-	for _, file := range []string{surveyFile, ordersFile} {
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-			return err
-		}
+	if len(os.Args) == 2 {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		return importJSON(ctx, store)
 	}
 
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           api.NewHandler(jsonfile.New(surveyFile, ordersFile)),
+		Handler:           api.NewHandler(store),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	// On Ctrl+C or SIGTERM stop accepting requests and let the current ones finish.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	shutdownDone := make(chan error, 1)
 	go func() {
-		<-ctx.Done()
+		<-signalCtx.Done()
 		slog.Info("shutting down")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
