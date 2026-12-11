@@ -157,7 +157,7 @@ export default function SurveyEditor() {
   }
 
   if (load.state === 'loading') {
-    return <p className="status">Загрузка…</p>
+    return <p className="status ui-loading" role="status">Загрузка…</p>
   }
   if (load.state === 'error') {
     return (
@@ -214,7 +214,7 @@ export default function SurveyEditor() {
             const idErrors = errors.id[q.key] ?? []
             const textErrors = errors.text[q.key] ?? []
             return (
-              <li key={q.key} className="question">
+              <li key={q.key} className="ui-card question">
                 <div className="question-fields">
                   <div className="field field-id">
                     <label htmlFor={`q${q.key}-id`}>id</label>
@@ -279,7 +279,7 @@ export default function SurveyEditor() {
           <span className="hint">
             {questions.length} / {MAX_QUESTIONS}
           </span>
-          <button type="submit" className="primary">
+          <button type="submit" className="primary" aria-busy={saving}>
             {saving ? 'Сохранение…' : 'Сохранить'}
           </button>
         </div>

@@ -13,9 +13,9 @@
   --ok-bg: #dafbe1;
   --radius: 6px;
 
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--line-body);
   color: var(--text);
   background: var(--bg);
 }
@@ -32,15 +32,15 @@ body {
 h1,
 h2 {
   margin: 0;
-  line-height: 1.25;
+  line-height: var(--line-heading);
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: var(--text-title);
 }
 
 h2 {
-  font-size: 1.125rem;
+  font-size: var(--text-heading);
 }
 
 button,
@@ -53,7 +53,8 @@ textarea {
 input,
 textarea {
   width: 100%;
-  padding: 6px 10px;
+  min-height: var(--control-size);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -63,11 +64,22 @@ textarea {
   resize: vertical;
 }
 
-input:focus,
-textarea:focus,
+input:hover:not(:disabled):not([aria-invalid='true']),
+textarea:hover:not(:disabled):not([aria-invalid='true']) {
+  border-color: var(--muted);
+}
+
+input:focus-visible,
+textarea:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+input:disabled,
+textarea:disabled {
+  background: var(--bg);
+  color: var(--muted);
 }
 
 [aria-invalid='true'] {
@@ -75,7 +87,8 @@ button:focus-visible {
 }
 
 button {
-  padding: 6px 14px;
+  min-height: var(--control-size);
+  padding: var(--space-1) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -107,7 +120,7 @@ button.primary:hover:not(:disabled) {
 .app {
   max-width: 800px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: var(--space-6) var(--space-4) var(--space-12);
 }
 
 .app-header {
@@ -115,8 +128,8 @@ button.primary:hover:not(:disabled) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 24px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
 }
 
 .brand-wordmark {
@@ -135,7 +148,7 @@ button.primary:hover:not(:disabled) {
 
 .tabs {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .tabs [role='tab'] {
@@ -149,16 +162,56 @@ button.primary:hover:not(:disabled) {
   font-weight: 600;
 }
 
-/* Messages */
+.tabs [role='tab'][aria-selected='false']:hover {
+  border-color: var(--border);
+}
+
+/* Cards and status messages */
+
+.ui-card {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
 
 .status {
   color: var(--muted);
 }
 
+.ui-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ui-loading::before {
+  content: '';
+  flex: 0 0 1rem;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: ui-spin 800ms linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-loading::before {
+    animation: none;
+  }
+}
+
 .hint,
 .counter {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .counter.over {
@@ -172,12 +225,12 @@ button.primary:hover:not(:disabled) {
 
 .field-error {
   margin: 2px 0 0;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .form-error {
-  margin-bottom: 16px;
-  padding: 10px 14px;
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--error);
   border-radius: var(--radius);
   background: var(--error-bg);
@@ -190,8 +243,8 @@ button.primary:hover:not(:disabled) {
 }
 
 .notice {
-  margin: 16px 0 0;
-  padding: 10px 14px;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius);
   background: var(--ok-bg);
   color: var(--ok);
@@ -208,58 +261,57 @@ button.primary:hover:not(:disabled) {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .field label {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .survey h2 {
-  margin-top: 24px;
+  margin-top: var(--space-6);
 }
 
 .survey .hint {
-  margin: 4px 0 12px;
+  margin: var(--space-1) 0 var(--space-3);
 }
 
 .questions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding-left: 1.5em;
 }
 
 .question {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: var(--space-3);
 }
 
 .question-fields {
   display: grid;
   grid-template-columns: 1fr 3fr;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .question-actions {
   display: flex;
-  gap: 4px;
-  margin-top: 8px;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
 }
 
 .question-actions button {
-  padding: 2px 10px;
+  min-width: var(--control-size-compact);
+  min-height: var(--control-size-compact);
+  padding: var(--space-1) var(--space-2);
 }
 
 .form-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .form-actions .primary {
@@ -272,30 +324,26 @@ button.primary:hover:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .order {
-  margin-bottom: 12px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  margin-bottom: var(--space-3);
 }
 
 .order-header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 16px;
-  margin-bottom: 12px;
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 .order-header time,
 .username {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .answers {
@@ -303,12 +351,12 @@ button.primary:hover:not(:disabled) {
 }
 
 .answer + .answer {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .answers dt {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .answers dd {
@@ -317,7 +365,12 @@ button.primary:hover:not(:disabled) {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 35em) {
+  .form-actions,
+  .question-actions {
+    flex-wrap: wrap;
+  }
+
   .question-fields {
     grid-template-columns: 1fr;
   }

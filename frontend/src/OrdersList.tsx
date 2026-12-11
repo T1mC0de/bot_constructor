@@ -38,7 +38,7 @@ export default function OrdersList() {
     <section className="orders">
       <div className="orders-toolbar">
         {orders !== null && orders.length > 0 && <span className="hint">Заявок: {orders.length}</span>}
-        <button type="button" onClick={refresh} disabled={loading}>
+        <button type="button" onClick={refresh} disabled={loading} aria-busy={loading}>
           Обновить
         </button>
       </div>
@@ -49,7 +49,9 @@ export default function OrdersList() {
         </p>
       )}
 
-      {loading && orders === null && <p className="status">Загрузка…</p>}
+      {loading && orders === null && (
+        <p className="status ui-loading" role="status">Загрузка…</p>
+      )}
       {orders !== null && orders.length === 0 && <p className="status">Заявок пока нет</p>}
 
       {/* Newest first: that is what the seller looks for after a new order. */}
@@ -61,7 +63,7 @@ export default function OrdersList() {
 
 function OrderCard({ order }: { order: Order }) {
   return (
-    <article className="order" aria-labelledby={`order-${order.id}`}>
+    <article className="ui-card order" aria-labelledby={`order-${order.id}`}>
       <header className="order-header">
         <h2 id={`order-${order.id}`}>Заявка №{order.id}</h2>
         <time dateTime={order.received_at}>{formatReceivedAt(order.received_at)}</time>
