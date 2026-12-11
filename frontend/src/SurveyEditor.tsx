@@ -197,12 +197,13 @@ export default function SurveyEditor() {
             rows={4}
             value={greeting}
             aria-invalid={errors.greeting.length > 0}
+            aria-describedby={errors.greeting.length > 0 ? 'greeting-errors' : undefined}
             onChange={(e) => changeGreeting(e.target.value)}
           />
           <span className={greetingLen > MAX_GREETING_LEN ? 'counter over' : 'counter'}>
             {greetingLen} / {MAX_GREETING_LEN}
           </span>
-          <FieldErrors messages={errors.greeting} />
+          <FieldErrors id="greeting-errors" messages={errors.greeting} />
         </div>
 
         <h2 id="questions-title">Вопросы</h2>
@@ -222,9 +223,10 @@ export default function SurveyEditor() {
                       id={`q${q.key}-id`}
                       value={q.id}
                       aria-invalid={idErrors.length > 0}
+                      aria-describedby={idErrors.length > 0 ? `q${q.key}-id-errors` : undefined}
                       onChange={(e) => changeQuestion(q.key, 'id', e.target.value)}
                     />
-                    <FieldErrors messages={idErrors} />
+                    <FieldErrors id={`q${q.key}-id-errors`} messages={idErrors} />
                   </div>
                   <div className="field field-text">
                     <label htmlFor={`q${q.key}-text`}>Текст</label>
@@ -232,9 +234,10 @@ export default function SurveyEditor() {
                       id={`q${q.key}-text`}
                       value={q.text}
                       aria-invalid={textErrors.length > 0}
+                      aria-describedby={textErrors.length > 0 ? `q${q.key}-text-errors` : undefined}
                       onChange={(e) => changeQuestion(q.key, 'text', e.target.value)}
                     />
-                    <FieldErrors messages={textErrors} />
+                    <FieldErrors id={`q${q.key}-text-errors`} messages={textErrors} />
                   </div>
                 </div>
                 <div className="question-actions">
@@ -294,10 +297,16 @@ export default function SurveyEditor() {
   )
 }
 
-function FieldErrors({ messages }: { messages: string[] }) {
-  return messages.map((msg, i) => (
-    <p key={i} className="field-error">
-      {msg}
-    </p>
-  ))
+function FieldErrors({ id, messages }: { id?: string; messages: string[] }) {
+  if (messages.length === 0) return null
+
+  return (
+    <div id={id}>
+      {messages.map((msg, i) => (
+        <p key={i} className="field-error">
+          {msg}
+        </p>
+      ))}
+    </div>
+  )
 }
