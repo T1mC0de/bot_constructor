@@ -30,13 +30,15 @@ export default function OrdersList() {
   }, [attempt])
 
   function refresh() {
+    setError(null)
     setLoading(true)
     setAttempt((n) => n + 1)
   }
 
   return (
-    <section className="orders">
+    <section className="orders" aria-labelledby="orders-title">
       <div className="orders-toolbar">
+        <h2 id="orders-title">Заявки покупателей</h2>
         {orders !== null && orders.length > 0 && <span className="hint">Заявок: {orders.length}</span>}
         <button type="button" onClick={refresh} disabled={loading} aria-busy={loading}>
           Обновить
@@ -44,39 +46,56 @@ export default function OrdersList() {
       </div>
 
       {error !== null && (
-        <p className="error" role="alert">
-          Не удалось загрузить заявки: {error}
-        </p>
+        <div className="form-error" role="alert">
+          <p>Не удалось загрузить заявки: {error}</p>
+          {orders !== null && orders.length > 0 && <p>Показаны данные последней успешной загрузки.</p>}
+        </div>
       )}
 
       {loading && orders === null && (
         <p className="status ui-loading" role="status">Загрузка…</p>
       )}
-      {orders !== null && orders.length === 0 && <p className="status">Заявок пока нет</p>}
+      {loading && orders !== null && <p className="status" role="status">Обновляем заявки…</p>}
+      {!loading && error === null && orders?.length === 0 && (
+        <div className="ui-card">
+          <h3>Заявок пока нет</h3>
+          <p className="hint">Здесь появятся ответы покупателей после прохождения анкеты.</p>
+        </div>
+      )}
 
-      {/* Newest first: that is what the seller looks for after a new order. */}
-      {orders !== null &&
-        orders.toReversed().map((order) => <OrderCard key={order.id} order={order} />)}
+      {orders !== null && orders.length > 0 && (
+        <ol className="order-list" aria-label="Полученные заявки" role="list">
+          {orders.toReversed().map((order) => (
+            <li key={order.id}><OrderCard order={order} /></li>
+          ))}
+        </ol>
+      )}
     </section>
   )
 }
 
 function OrderCard({ order }: { order: Order }) {
+  const answers = order.answers ?? []
+
   return (
     <article className="ui-card order" aria-labelledby={`order-${order.id}`}>
       <header className="order-header">
-        <h2 id={`order-${order.id}`}>Заявка №{order.id}</h2>
+        <h3 id={`order-${order.id}`}>Заявка №{order.id}</h3>
         <time dateTime={order.received_at}>{formatReceivedAt(order.received_at)}</time>
         <span className="username">{order.username === '' ? '—' : `@${order.username}`}</span>
       </header>
-      <dl className="answers">
-        {order.answers.map((a) => (
-          <div key={a.question_id} className="answer">
-            <dt>{a.question_text}</dt>
-            <dd>{a.answer}</dd>
-          </div>
-        ))}
-      </dl>
+      {answers.length === 0 ? (
+        <p className="hint">В заявке нет ответов.</p>
+      ) : (
+        <dl className="answers">
+          {answers.map((answer, index) => (
+            <div key={`${answer.question_id}-${index}`} className="answer">
+              <dt>{answer.question_text}</dt>
+              <dd>{answer.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </article>
   )
 }

@@ -137,3 +137,23 @@ describe('formatReceivedAt', () => {
     expect(formatReceivedAt('2026-10-16T20:33:07Z', 'Asia/Vladivostok')).toMatch(/^17 октября 2026.*06:33$/)
   })
 })
+
+test('keeps the previous orders visible if refresh fails', async () => {
+  fetchMock.mockResolvedValueOnce(jsonResponse(200, [first]))
+  fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  render(<OrdersList />)
+  await screen.findByRole('article', { name: 'Заявка №1' })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Обновить' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Показаны данные последней успешной загрузки.')
+  expect(card(1)).toBeVisible()
+})
+
+test('shows a stored legacy order with null answers', async () => {
+  fetchMock.mockResolvedValue(jsonResponse(200, [{ ...first, answers: null }]))
+  render(<OrdersList />)
+
+  const article = await screen.findByRole('article', { name: 'Заявка №1' })
+  expect(within(article).getByText('В заявке нет ответов.')).toBeVisible()
+})
