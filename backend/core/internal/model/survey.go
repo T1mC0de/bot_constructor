@@ -13,7 +13,7 @@ import (
 // Survey limits from the SRS (FR-2, FR-3). Lengths are counted in Unicode
 // characters, not bytes: the texts are in Russian.
 const (
-	MaxGreetingLen     = 1000
+	MaxGreetingLen     = 500
 	MaxQuestions       = 20
 	MaxQuestionTextLen = 300
 )

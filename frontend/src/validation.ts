@@ -4,7 +4,7 @@
 
 import type { FieldError, Survey } from './api.ts'
 
-export const MAX_GREETING_LEN = 1000
+export const MAX_GREETING_LEN = 500
 export const MAX_QUESTIONS = 20
 export const MAX_QUESTION_TEXT_LEN = 300
 

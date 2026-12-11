@@ -52,8 +52,8 @@ function questionItems() {
   return within(screen.getByRole('list', { name: 'Вопросы' })).getAllByRole('listitem')
 }
 
-function ids() {
-  return questionItems().map((li) => (within(li).getByLabelText('id') as HTMLInputElement).value)
+function questionTexts() {
+  return questionItems().map((li) => (within(li).getByLabelText('Текст') as HTMLInputElement).value)
 }
 
 test('shows the current survey', async () => {
@@ -61,9 +61,10 @@ test('shows the current survey', async () => {
   await renderLoaded()
 
   expect(screen.getByLabelText('Приветствие')).toHaveValue(survey.greeting)
-  expect(ids()).toEqual(['date', 'weight', 'design'])
+  expect(questionTexts()).toEqual(survey.questions.map((q) => q.text))
+  expect(screen.queryByLabelText('id')).not.toBeInTheDocument()
   expect(within(questionItems()[1]).getByLabelText('Текст')).toHaveValue('Какой вес торта?')
-  expect(screen.getByText(`${[...survey.greeting].length} / 1000`)).toBeInTheDocument()
+  expect(screen.getByText(`${[...survey.greeting].length} / 500`)).toBeInTheDocument()
 })
 
 test('without a survey shows an empty form with one question', async () => {
@@ -71,8 +72,8 @@ test('without a survey shows an empty form with one question', async () => {
   await renderLoaded()
 
   expect(screen.getByLabelText('Приветствие')).toHaveValue('')
-  expect(ids()).toEqual([''])
-  expect(screen.getByText('0 / 1000')).toBeInTheDocument()
+  expect(questionTexts()).toEqual([''])
+  expect(screen.getByText('0 / 500')).toBeInTheDocument()
 })
 
 test('shows a load error and retries', async () => {
@@ -84,7 +85,7 @@ test('shows a load error and retries', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
 
   await screen.findByRole('list', { name: 'Вопросы' })
-  expect(ids()).toEqual(['date', 'weight', 'design'])
+  expect(questionTexts()).toEqual(survey.questions.map((q) => q.text))
 })
 
 test('adds a question up to 20', async () => {
@@ -96,7 +97,7 @@ test('adds a question up to 20', async () => {
   const add = screen.getByRole('button', { name: 'Добавить вопрос' })
   await user.click(add)
   expect(questionItems()).toHaveLength(19)
-  expect(ids()[18]).toBe('')
+  expect(questionTexts()[18]).toBe('')
   expect(add).toBeEnabled()
 
   await user.click(add)
@@ -110,7 +111,7 @@ test('removes a question', async () => {
 
   await userEvent.click(within(questionItems()[1]).getByRole('button', { name: 'Удалить' }))
 
-  expect(ids()).toEqual(['date', 'design'])
+  expect(questionTexts()).toEqual([survey.questions[0].text, survey.questions[2].text])
 })
 
 test('moves questions up and down', async () => {
@@ -122,10 +123,14 @@ test('moves questions up and down', async () => {
   expect(within(questionItems()[2]).getByRole('button', { name: 'Ниже' })).toBeDisabled()
 
   await user.click(within(questionItems()[2]).getByRole('button', { name: 'Выше' }))
-  expect(ids()).toEqual(['date', 'design', 'weight'])
+  expect(questionTexts()).toEqual([survey.questions[0].text, survey.questions[2].text, survey.questions[1].text])
 
   await user.click(within(questionItems()[0]).getByRole('button', { name: 'Ниже' }))
-  expect(ids()).toEqual(['design', 'date', 'weight'])
+  expect(questionTexts()).toEqual([survey.questions[2].text, survey.questions[0].text, survey.questions[1].text])
+  await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Анкета сохранена')
+  expect(JSON.parse(putCalls()[0][1]?.body as string).questions.map((q: { id: string }) => q.id))
+    .toEqual(['design', 'date', 'weight'])
 })
 
 test('saves the survey', async () => {
@@ -134,7 +139,6 @@ test('saves the survey', async () => {
   await renderLoaded()
 
   await user.type(screen.getByLabelText('Приветствие'), 'Привет!')
-  await user.type(within(questionItems()[0]).getByLabelText('id'), 'date')
   await user.type(within(questionItems()[0]).getByLabelText('Текст'), 'На какую дату?')
   await user.click(screen.getByRole('button', { name: 'Сохранить' }))
 
@@ -142,7 +146,7 @@ test('saves the survey', async () => {
   expect(putCalls()).toHaveLength(1)
   expect(JSON.parse(putCalls()[0][1]?.body as string)).toEqual({
     greeting: 'Привет!',
-    questions: [{ id: 'date', text: 'На какую дату?' }],
+    questions: [{ id: expect.stringMatching(/^[a-f0-9]{32}$/), text: 'На какую дату?' }],
   })
 })
 
@@ -152,23 +156,22 @@ test('shows validation errors and does not send the survey', async () => {
   await renderLoaded()
 
   await user.clear(screen.getByLabelText('Приветствие'))
-  const second = within(questionItems()[1]).getByLabelText('id')
+  const second = within(questionItems()[1]).getByLabelText('Текст')
   await user.clear(second)
-  await user.type(second, 'дата')
   await user.click(screen.getByRole('button', { name: 'Сохранить' }))
 
   expect(screen.getByRole('alert')).toHaveTextContent('Анкета содержит ошибки')
   expect(screen.getByLabelText('Приветствие')).toHaveAttribute('aria-invalid', 'true')
-  expect(screen.getByText('обязательное поле')).toBeInTheDocument()
-  expect(within(questionItems()[1]).getByText(/только латиница/)).toBeInTheDocument()
-  expect(within(questionItems()[0]).queryByText(/только латиница/)).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Приветствие')).toHaveAccessibleDescription('обязательное поле')
+  expect(within(questionItems()[1]).getByText(/обязательное поле/)).toBeInTheDocument()
+  expect(within(questionItems()[0]).queryByText(/обязательное поле/)).not.toBeInTheDocument()
   expect(putCalls()).toHaveLength(0)
 
   // The error moves with its question and disappears once the field is edited.
   await user.click(within(questionItems()[1]).getByRole('button', { name: 'Выше' }))
-  expect(within(questionItems()[0]).getByText(/только латиница/)).toBeInTheDocument()
-  await user.type(within(questionItems()[0]).getByLabelText('id'), 'x')
-  expect(screen.queryByText(/только латиница/)).not.toBeInTheDocument()
+  expect(within(questionItems()[0]).getByText(/обязательное поле/)).toBeInTheDocument()
+  await user.type(within(questionItems()[0]).getByLabelText('Текст'), 'Другой вопрос?')
+  expect(within(questionItems()[0]).queryByText(/обязательное поле/)).not.toBeInTheDocument()
 })
 
 test('shows an error for the last question removed', async () => {

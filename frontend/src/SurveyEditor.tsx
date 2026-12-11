@@ -14,7 +14,12 @@ interface QuestionDraft {
 
 let lastKey = 0
 
-function newDraft(id = '', text = ''): QuestionDraft {
+function newQuestionID(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function newDraft(id = newQuestionID(), text = ''): QuestionDraft {
   lastKey += 1
   return { key: lastKey, id, text }
 }
@@ -32,24 +37,26 @@ interface Errors {
   general: string[]
   greeting: string[]
   questions: string[]
-  id: Record<number, string[]>
   text: Record<number, string[]>
 }
 
-const noErrors: Errors = { general: [], greeting: [], questions: [], id: {}, text: {} }
+const noErrors: Errors = { general: [], greeting: [], questions: [], text: {} }
 
 const QUESTION_FIELD = /^questions\[(\d+)\]\.(id|text)$/
 
 function groupErrors(list: FieldError[], questions: QuestionDraft[]): Errors {
-  const errs: Errors = { general: [], greeting: [], questions: [], id: {}, text: {} }
+  const errs: Errors = { general: [], greeting: [], questions: [], text: {} }
   for (const { field, message } of list) {
     const m = field === undefined ? null : QUESTION_FIELD.exec(field)
     const q = m === null ? undefined : questions[Number(m[1])]
     if (field === 'greeting' || field === 'questions') {
       errs[field].push(message)
     } else if (m !== null && q !== undefined) {
-      const byKey = errs[m[2] as 'id' | 'text']
-      byKey[q.key] = [...(byKey[q.key] ?? []), message]
+      if (m[2] === 'text') {
+        errs.text[q.key] = [...(errs.text[q.key] ?? []), message]
+      } else {
+        errs.general.push(`Не удалось сохранить вопрос №${Number(m[1]) + 1}. Удалите его и добавьте заново с тем же текстом.`)
+      }
     } else {
       errs.general.push(field === undefined ? message : `${field}: ${message}`)
     }
@@ -100,9 +107,9 @@ export default function SurveyEditor() {
     setNotice(null)
   }
 
-  function changeQuestion(key: number, field: 'id' | 'text', value: string) {
-    setQuestions((qs) => qs.map((q) => (q.key === key ? { ...q, [field]: value } : q)))
-    setErrors((e) => ({ ...e, [field]: { ...e[field], [key]: [] } }))
+  function changeQuestion(key: number, text: string) {
+    setQuestions((qs) => qs.map((q) => (q.key === key ? { ...q, text } : q)))
+    setErrors((e) => ({ ...e, text: { ...e.text, [key]: [] } }))
     setNotice(null)
   }
 
@@ -172,10 +179,14 @@ export default function SurveyEditor() {
     )
   }
 
-  const greetingLen = charCount(greeting)
+  const greetingLen = charCount(greeting.trim())
 
   return (
     <form className="survey" onSubmit={save}>
+      <header className="survey-heading">
+        <h2>Анкета для покупателей</h2>
+        <p className="hint">Настройте приветствие и вопросы, которые бот задаст покупателю.</p>
+      </header>
       {formError !== null && (
         <div className="form-error" role="alert">
           <p>{formError}</p>
@@ -206,39 +217,25 @@ export default function SurveyEditor() {
           <FieldErrors id="greeting-errors" messages={errors.greeting} />
         </div>
 
-        <h2 id="questions-title">Вопросы</h2>
-        <p className="hint">Бот задаёт вопросы по порядку. id — латиница, цифры, «_» и «-».</p>
+        <h3 id="questions-title">Вопросы</h3>
+        <p className="hint">Бот задаёт вопросы в указанном порядке.</p>
         <FieldErrors messages={errors.questions} />
 
         <ol className="questions" aria-labelledby="questions-title">
           {questions.map((q, i) => {
-            const idErrors = errors.id[q.key] ?? []
             const textErrors = errors.text[q.key] ?? []
             return (
               <li key={q.key} className="ui-card question">
-                <div className="question-fields">
-                  <div className="field field-id">
-                    <label htmlFor={`q${q.key}-id`}>id</label>
-                    <input
-                      id={`q${q.key}-id`}
-                      value={q.id}
-                      aria-invalid={idErrors.length > 0}
-                      aria-describedby={idErrors.length > 0 ? `q${q.key}-id-errors` : undefined}
-                      onChange={(e) => changeQuestion(q.key, 'id', e.target.value)}
-                    />
-                    <FieldErrors id={`q${q.key}-id-errors`} messages={idErrors} />
-                  </div>
-                  <div className="field field-text">
-                    <label htmlFor={`q${q.key}-text`}>Текст</label>
-                    <input
-                      id={`q${q.key}-text`}
-                      value={q.text}
-                      aria-invalid={textErrors.length > 0}
-                      aria-describedby={textErrors.length > 0 ? `q${q.key}-text-errors` : undefined}
-                      onChange={(e) => changeQuestion(q.key, 'text', e.target.value)}
-                    />
-                    <FieldErrors id={`q${q.key}-text-errors`} messages={textErrors} />
-                  </div>
+                <div className="field">
+                  <label htmlFor={`q${q.key}-text`}>Текст</label>
+                  <input
+                    id={`q${q.key}-text`}
+                    value={q.text}
+                    aria-invalid={textErrors.length > 0}
+                    aria-describedby={textErrors.length > 0 ? `q${q.key}-text-errors` : undefined}
+                    onChange={(e) => changeQuestion(q.key, e.target.value)}
+                  />
+                  <FieldErrors id={`q${q.key}-text-errors`} messages={textErrors} />
                 </div>
                 <div className="question-actions">
                   <button
