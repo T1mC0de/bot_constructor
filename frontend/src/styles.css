@@ -1,18 +1,4 @@
 :root {
-  --text: #142c29;
-  --muted: #49615b;
-  --bg: #f2f7f5;
-  --surface: #ffffff;
-  --border: #bdcdc7;
-  --accent: #0f625b;
-  --accent-hover: #0a4e48;
-  --accent-text: #ffffff;
-  --error: #cf222e;
-  --error-bg: #ffebe9;
-  --ok: #1a7f37;
-  --ok-bg: #dafbe1;
-  --radius: 6px;
-
   font-family: var(--font-ui);
   font-size: var(--text-body);
   line-height: var(--line-body);
@@ -55,7 +41,7 @@ textarea {
   width: 100%;
   min-height: var(--control-size);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--surface);
 }
