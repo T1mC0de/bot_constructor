@@ -184,3 +184,6 @@ func (s *Store) UpdateOrderStatus(ctx context.Context, id int64, status string) 
 	}
 	return nil
 }
+
+// DB exposes the connection pool to the owner-scoped cabinet repository.
+func (s *Store) DB() *sql.DB { return s.db }
