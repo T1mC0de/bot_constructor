@@ -11,3 +11,6 @@
 .DS_Store
 .idea/
 .vscode/
+
+# Local demonstration secrets
+.env.local

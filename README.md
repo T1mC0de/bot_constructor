@@ -104,3 +104,10 @@ make check
 ```bash
 GOFLAGS='-ldflags=-linkmode=external' make check
 ```
+
+## API кабинета v2
+
+[Контракты OpenAPI](backend/openapi/seller-v2.json) и
+[настройка backend, SMTP и Telegram manager](backend/README.md).
+Авторизация, серверные боты владельца, анкеты, подключение через менеджера,
+заявки со статусами и статистика доступны через /api/v2.

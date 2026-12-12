@@ -1,0 +1,61 @@
+name: botconstructor-local
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./dev/local/start.sh}
+      POSTGRES_DB: bot_constructor
+    volumes:
+      - local-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bot", "-d", "bot_constructor"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    image: migrate/migrate:v4.19.1
+    environment:
+      DATABASE_URL: "postgres://bot:${POSTGRES_PASSWORD}@db:5432/bot_constructor?sslmode=disable"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ['migrate -path /migrations -database "$$DATABASE_URL" up']
+    volumes:
+      - ./backend/core/migrations:/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    ports:
+      - "127.0.0.1:${LOCAL_MAIL_PORT:-8025}:8025"
+  core:
+    build:
+      context: ./backend
+      target: core
+    environment:
+      HTTP_ADDR: 0.0.0.0:8080
+      DATABASE_URL: "postgres://bot:${POSTGRES_PASSWORD}@db:5432/bot_constructor?sslmode=disable"
+      SMTP_ADDRESS: mailpit:1025
+      SMTP_FROM: demo@botconstructor.test
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      PUBLIC_URL: ""
+      TELEGRAM_TRANSPORT: polling
+      TELEGRAM_MANAGER_TOKEN: ${TELEGRAM_MANAGER_TOKEN:-}
+      TELEGRAM_MANAGER_USERNAME: ${TELEGRAM_MANAGER_USERNAME:-}
+      TELEGRAM_MANAGER_SECRET: ${TELEGRAM_MANAGER_SECRET}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+    ports:
+      - "127.0.0.1:${LOCAL_API_PORT:-8081}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  local-db:

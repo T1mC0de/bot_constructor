@@ -2,7 +2,6 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
@@ -30,6 +29,8 @@ jobs:
         run: go test -json -count=1 -race ./... | tee "${{ runner.temp }}/go-tests.json"
       - name: Check PostgreSQL Store
         run: ../dev/postgres-store/check.sh
+      - name: Check cabinet API with PostgreSQL
+        run: ../dev/cabinet/check.sh
       - name: Vet and build
         run: make lint build
       - name: Upload Go test report
