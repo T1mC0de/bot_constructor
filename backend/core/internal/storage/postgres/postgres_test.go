@@ -90,6 +90,7 @@ func TestPostgreSQLStore(t *testing.T) {
 	if actual, err := reopened.GetSurvey(ctx); err != nil || !reflect.DeepEqual(actual, survey) {
 		t.Fatalf("survey after reopening = %+v, %v; want %+v", actual, err, survey)
 	}
+	legacy.Status = model.OrderStatusNew
 	if actual, err := reopened.ListOrders(ctx); err != nil || !reflect.DeepEqual(actual, []model.Order{legacy, now}) {
 		t.Fatalf("orders after reopening = %+v, %v; want original and new order", actual, err)
 	}

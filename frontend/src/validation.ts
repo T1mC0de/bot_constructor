@@ -45,6 +45,10 @@ export function validateSurvey(s: Survey): FieldError[] {
       add(`questions[${i}].id`, `id ${JSON.stringify(q.id)} уже есть в анкете`)
     }
     seen.add(q.id)
+    const options = q.options ?? []
+    if (options.length > 10 || options.some(option => !option.trim() || charCount(option.trim()) > 100) || new Set(options.map(option => option.trim())).size !== options.length) {
+      add('questions', 'Кнопки должны быть уникальными: до 10 вариантов, от 1 до 100 символов каждый.')
+    }
 
     const textLen = charCount(q.text.trim())
     if (textLen === 0) {

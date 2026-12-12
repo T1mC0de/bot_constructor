@@ -12,6 +12,7 @@ import (
 
 // ErrNoSurvey means the seller has not uploaded a survey yet.
 var ErrNoSurvey = errors.New("survey is not uploaded yet")
+var ErrOrderNotFound = errors.New("order not found")
 
 type Store interface {
 	// GetSurvey returns the current survey or ErrNoSurvey.
@@ -22,4 +23,5 @@ type Store interface {
 	CreateOrder(ctx context.Context, order model.Order) (model.Order, error)
 	// ListOrders returns all orders, oldest first.
 	ListOrders(ctx context.Context) ([]model.Order, error)
+	UpdateOrderStatus(ctx context.Context, id int64, status string) error
 }

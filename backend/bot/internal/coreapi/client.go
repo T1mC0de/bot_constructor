@@ -19,8 +19,9 @@ type Survey struct {
 }
 
 type Question struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID      string   `json:"id"`
+	Text    string   `json:"text"`
+	Options []string `json:"options,omitempty"`
 }
 
 type Order struct {

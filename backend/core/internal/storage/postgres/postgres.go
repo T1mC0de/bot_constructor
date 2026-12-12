@@ -111,6 +111,7 @@ func (s *Store) CreateOrder(ctx context.Context, order model.Order) (model.Order
 		return model.Order{}, fmt.Errorf("commit order: %w", err)
 	}
 	order.ReceivedAt = order.ReceivedAt.UTC()
+	order.Status = model.OrderStatusNew
 	return order, nil
 }
 
@@ -132,7 +133,7 @@ func insertAnswers(ctx context.Context, tx *sql.Tx, order model.Order) error {
 
 func (s *Store) ListOrders(ctx context.Context) ([]model.Order, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT o.id, o.received_at, o.telegram_user_id, o.username, o.has_answers,
+		SELECT o.id, o.received_at, o.telegram_user_id, o.username, o.has_answers, o.status,
 		       COALESCE((SELECT json_agg(a.document ORDER BY a.position)
 		                 FROM order_answers a WHERE a.order_id = o.id), '[]'::json)
 		FROM orders o
@@ -148,7 +149,7 @@ func (s *Store) ListOrders(ctx context.Context) ([]model.Order, error) {
 		var order model.Order
 		var username, answers []byte
 		var hasAnswers bool
-		err := rows.Scan(&order.ID, &order.ReceivedAt, &order.TelegramUserID, &username, &hasAnswers, &answers)
+		err := rows.Scan(&order.ID, &order.ReceivedAt, &order.TelegramUserID, &username, &hasAnswers, &order.Status, &answers)
 		if err != nil {
 			return nil, fmt.Errorf("scan order: %w", err)
 		}
@@ -167,4 +168,19 @@ func (s *Store) ListOrders(ctx context.Context) ([]model.Order, error) {
 		return nil, fmt.Errorf("read order rows: %w", err)
 	}
 	return orders, nil
+}
+
+func (s *Store) UpdateOrderStatus(ctx context.Context, id int64, status string) error {
+	result, err := s.db.ExecContext(ctx, "UPDATE orders SET status = $2 WHERE id = $1", id, status)
+	if err != nil {
+		return fmt.Errorf("update order status: %w", err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check updated order status: %w", err)
+	}
+	if count == 0 {
+		return storage.ErrOrderNotFound
+	}
+	return nil
 }

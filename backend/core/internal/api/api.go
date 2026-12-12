@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/T1mC0de/bot_constructor/backend/core/internal/model"
 	"github.com/T1mC0de/bot_constructor/backend/core/internal/storage"
@@ -27,7 +28,36 @@ func NewHandler(store storage.Store) http.Handler {
 	mux.HandleFunc("PUT /api/v1/survey", s.putSurvey)
 	mux.HandleFunc("GET /api/v1/orders", s.listOrders)
 	mux.HandleFunc("POST /api/v1/orders", s.createOrder)
+	mux.HandleFunc("PATCH /api/v1/orders/{id}", s.updateOrderStatus)
 	return mux
+}
+
+func (s *server) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "некорректный JSON: "+err.Error(), nil)
+		return
+	}
+	if body.Status != model.OrderStatusNew && body.Status != model.OrderStatusInProgress && body.Status != model.OrderStatusDone {
+		writeError(w, http.StatusBadRequest, "неизвестный статус заявки", nil)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "некорректный номер заявки", nil)
+		return
+	}
+	if err := s.store.UpdateOrderStatus(r.Context(), id, body.Status); err != nil {
+		if errors.Is(err, storage.ErrOrderNotFound) {
+			writeError(w, http.StatusNotFound, "заявка не найдена", nil)
+			return
+		}
+		internalError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) health(w http.ResponseWriter, _ *http.Request) {

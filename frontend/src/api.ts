@@ -4,6 +4,7 @@
 export interface Question {
   id: string
   text: string
+  options?: string[]
 }
 
 export interface Survey {
@@ -17,7 +18,10 @@ export interface Answer {
   answer: string
 }
 
+export type OrderStatus = "new" | "in_progress" | "done"
+
 export interface Order {
+  status?: OrderStatus
   id: number
   received_at: string // RFC 3339, UTC
   tg_user_id: number
@@ -118,4 +122,8 @@ function isFieldError(v: unknown): v is FieldError {
     typeof v.message === 'string' &&
     (v.field === undefined || typeof v.field === 'string')
   )
+}
+
+export function updateOrderStatus(id: number, status: OrderStatus): Promise<void> {
+  return request<void>('PATCH', ORDERS_PATH + '/' + id, { status })
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { errorMessage, getOrders } from './api.ts'
-import type { Order } from './api.ts'
+import { errorMessage, getOrders, updateOrderStatus } from './api.ts'
+import type { Order, OrderStatus } from './api.ts'
 import { formatReceivedAt } from './format.ts'
 
 export default function OrdersList() {
@@ -76,6 +76,16 @@ export default function OrdersList() {
 
 function OrderCard({ order }: { order: Order }) {
   const answers = order.answers ?? []
+  const [status, setStatus] = useState<OrderStatus>(order.status || 'new')
+  const [saving, setSaving] = useState(false)
+  const [failure, setFailure] = useState('')
+  async function changeStatus(value: OrderStatus) {
+    setSaving(true)
+    setFailure('')
+    try { await updateOrderStatus(order.id, value); setStatus(value) }
+    catch (error) { setFailure(errorMessage(error)) }
+    finally { setSaving(false) }
+  }
 
   return (
     <article className="ui-card order" aria-labelledby={`order-${order.id}`}>
@@ -84,6 +94,12 @@ function OrderCard({ order }: { order: Order }) {
         <time dateTime={order.received_at}>{formatReceivedAt(order.received_at)}</time>
         <span className="username">{order.username === '' ? '—' : `@${order.username}`}</span>
       </header>
+      <label className="field">Статус заявки
+        <select value={status} disabled={saving} onChange={event => void changeStatus(event.target.value as OrderStatus)}>
+          <option value="new">Новая</option><option value="in_progress">В работе</option><option value="done">Завершена</option>
+        </select>
+      </label>
+      {failure && <p role="alert" className="error">{failure}</p>}
       {answers.length === 0 ? (
         <p className="hint">В заявке нет ответов.</p>
       ) : (

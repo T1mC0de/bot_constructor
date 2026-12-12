@@ -10,6 +10,7 @@ interface QuestionDraft {
   key: number
   id: string
   text: string
+  options?: string[]
 }
 
 let lastKey = 0
@@ -23,7 +24,7 @@ function draftsOf(survey: Survey | null): QuestionDraft[] {
   if (survey === null || survey.questions.length === 0) {
     return [newDraft()]
   }
-  return survey.questions.map((q) => newDraft(q.id, q.text))
+  return survey.questions.map((q) => ({...newDraft(q.id, q.text), options:q.options}))
 }
 
 // Errors are the field errors of the last save attempt, grouped by where they
@@ -61,7 +62,7 @@ const INVALID_FORM = 'Анкета содержит ошибки — испра�
 
 type LoadState = { state: 'loading' } | { state: 'ready' } | { state: 'error'; message: string }
 
-export default function SurveyEditor() {
+export default function SurveyEditor({ initial, onSave }: { initial?: Survey; onSave?: (survey: Survey) => void } = {}) {
   const [load, setLoad] = useState<LoadState>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [greeting, setGreeting] = useState('')
@@ -73,7 +74,8 @@ export default function SurveyEditor() {
 
   useEffect(() => {
     let ignore = false
-    getSurvey().then(
+    const loading = initial ? Promise.resolve(initial) : getSurvey()
+    loading.then(
       (survey) => {
         if (ignore) return
         setGreeting(survey?.greeting ?? '')
@@ -87,7 +89,7 @@ export default function SurveyEditor() {
     return () => {
       ignore = true
     }
-  }, [attempt])
+  }, [attempt, initial])
 
   function retry() {
     setLoad({ state: 'loading' })
@@ -127,7 +129,7 @@ export default function SurveyEditor() {
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const survey: Survey = { greeting, questions: questions.map(({ id, text }) => ({ id, text })) }
+    const survey: Survey = { greeting, questions: questions.map(({ id, text, options }) => ({ id: onSave && !id ? crypto.randomUUID().replaceAll("-", "") : id, text, ...(options?.length ? {options} : {}) })) }
     setNotice(null)
 
     const invalid = validateSurvey(survey)
@@ -138,7 +140,8 @@ export default function SurveyEditor() {
 
     setSaving(true)
     try {
-      const saved = await saveSurvey(survey)
+      const saved = onSave ? survey : await saveSurvey(survey)
+      onSave?.(saved)
       setGreeting(saved.greeting)
       setQuestions(draftsOf(saved))
       setErrors(noErrors)
@@ -207,7 +210,7 @@ export default function SurveyEditor() {
         </div>
 
         <h2 id="questions-title">Вопросы</h2>
-        <p className="hint">Бот задаёт вопросы по порядку. id — латиница, цифры, «_» и «-».</p>
+        <p className="hint">Бот задаёт вопросы по порядку. Можно добавить кнопки ответа.</p>
         <FieldErrors messages={errors.questions} />
 
         <ol className="questions" aria-labelledby="questions-title">
@@ -217,7 +220,7 @@ export default function SurveyEditor() {
             return (
               <li key={q.key} className="ui-card question">
                 <div className="question-fields">
-                  <div className="field field-id">
+                  <div className="field field-id" hidden={Boolean(onSave)}>
                     <label htmlFor={`q${q.key}-id`}>id</label>
                     <input
                       id={`q${q.key}-id`}
@@ -240,6 +243,15 @@ export default function SurveyEditor() {
                     <FieldErrors id={`q${q.key}-text-errors`} messages={textErrors} />
                   </div>
                 </div>
+                <label className="field">Кнопки ответа · необязательно
+                  <textarea rows={2} placeholder="Каждая кнопка с новой строки" value={q.options?.join('\n') || ''}
+                    onChange={event => {
+                      const options = event.target.value.split('\n')
+                      setQuestions(current => current.map(item => item.key === q.key ? {...item, options:options.length === 1 && !options[0] ? undefined : options} : item))
+                      setNotice(null)
+                    }} />
+                  <span className="hint">До 10 кнопок, каждая до 100 символов. Клиент также может написать ответ.</span>
+                </label>
                 <div className="question-actions">
                   <button
                     type="button"

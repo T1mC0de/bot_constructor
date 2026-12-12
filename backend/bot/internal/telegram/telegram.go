@@ -21,8 +21,22 @@ func Run(ctx context.Context, token string, d *dialog.Dialog) error {
 		if !ok {
 			return
 		}
-		for _, text := range d.Handle(ctx, msg) {
-			if _, err := tg.SendMessage(ctx, &tgbot.SendMessageParams{ChatID: msg.ChatID, Text: text}); err != nil {
+		replies := d.Handle(ctx, msg)
+		for index, text := range replies {
+			params := &tgbot.SendMessageParams{ChatID: msg.ChatID, Text: text}
+			if index == len(replies)-1 {
+				options := d.Options(ctx, msg.ChatID)
+				if len(options) == 0 {
+					params.ReplyMarkup = &models.ReplyKeyboardRemove{RemoveKeyboard: true}
+				} else {
+					rows := make([][]models.KeyboardButton, len(options))
+					for i, option := range options {
+						rows[i] = []models.KeyboardButton{{Text: option}}
+					}
+					params.ReplyMarkup = &models.ReplyKeyboardMarkup{Keyboard: rows, ResizeKeyboard: true, OneTimeKeyboard: true}
+				}
+			}
+			if _, err := tg.SendMessage(ctx, params); err != nil {
 				slog.Error("cannot send message", "chat_id", msg.ChatID, "err", err)
 				return
 			}
