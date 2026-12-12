@@ -16,6 +16,7 @@ codex/trello-96-backend, PR #28.
 
 - API — http://localhost:8081
 - Почтовый ящик — http://localhost:8025
+- Swagger UI — http://localhost:8082
 
 Mailpit принимает письма от core и показывает их в браузере. Доставка во внешний
 почтовый ящик не выполняется. Можно использовать owner@example.test.
@@ -77,3 +78,28 @@ docker compose --env-file .env.local -f compose.local.yaml logs --tail=100 core
 Тесты подменяют только Telegram HTTP. Живой сценарий требует вашего менеджера
 и подтверждений в Telegram. Фронтенд ещё использует старые контракты,
 эта демонстрация проходит через Postman и Telegram.
+
+## Работа через Swagger UI
+
+Откройте http://localhost:8082. Разделы соответствуют группам OpenAPI,
+поиск фильтрует операции. Для запроса раскройте операцию, нажмите Try it out,
+заполните поля и нажмите Execute. Ответ и HTTP-код появятся ниже.
+
+1. В Auth выполните Request code с email owner@example.test.
+2. Прочитайте код в Mailpit http://localhost:8025.
+3. В Auth выполните Verify code с полученным challenge_id и кодом.
+4. Скопируйте access_token. Нажмите Authorize сверху и вставьте только токен,
+   без префикса Bearer. Нажмите Authorize и закройте окно.
+5. Проверьте Get profile в Account. Далее можно создавать ботов, сохранять
+   вопросы, подключать Telegram, менять статусы заявок и смотреть статистику.
+6. Swagger не подставляет bot_id и revision из предыдущих ответов автоматически.
+   Скопируйте id бота в path-параметр, revision — в If-Match при сохранении анкеты.
+7. После Logout нажмите Authorize → Logout, чтобы убрать токен из текущего UI.
+
+Swagger загружает существующий backend/openapi/seller-v2.json.
+API-запросы идут через nginx этого же localhost:8082 к core. CORS-настройки
+не требуются. Ключи и код входа вводятся локально, внешний validator отключён.
+Авторизация сохраняется в памяти текущей страницы и сбрасывается при обновлении.
+Кнопка Execute выполняет настоящие действия, включая удаление и публикацию.
+
+При занятом порте задайте LOCAL_SWAGGER_PORT в .env.local и повторите start.sh.

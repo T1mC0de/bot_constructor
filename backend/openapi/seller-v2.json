@@ -2794,7 +2794,10 @@
         },
         "required": [
           "email"
-        ]
+        ],
+        "example": {
+          "email": "owner@example.test"
+        }
       },
       "Challenge": {
         "type": "object",
@@ -2828,7 +2831,11 @@
         "required": [
           "challenge_id",
           "code"
-        ]
+        ],
+        "example": {
+          "challenge_id": "Вставьте challenge_id из Request code",
+          "code": "123456"
+        }
       },
       "Session": {
         "type": "object",
@@ -2862,7 +2869,10 @@
         },
         "required": [
           "name"
-        ]
+        ],
+        "example": {
+          "name": "Тимофей"
+        }
       },
       "Question": {
         "type": "object",
@@ -2914,7 +2924,24 @@
         "required": [
           "greeting",
           "questions"
-        ]
+        ],
+        "example": {
+          "greeting": "Здравствуйте! Помогу оформить заказ.",
+          "questions": [
+            {
+              "id": "product",
+              "text": "Какой букет хотите?",
+              "options": [
+                "Розы",
+                "Тюльпаны"
+              ]
+            },
+            {
+              "id": "contact",
+              "text": "Как с вами связаться?"
+            }
+          ]
+        }
       },
       "Template": {
         "type": "object",
@@ -2956,7 +2983,11 @@
         },
         "required": [
           "name"
-        ]
+        ],
+        "example": {
+          "name": "Цветы у дома",
+          "template_id": "orders"
+        }
       },
       "BotPatch": {
         "type": "object",
@@ -2970,7 +3001,10 @@
         },
         "required": [
           "name"
-        ]
+        ],
+        "example": {
+          "name": "Цветы у дома"
+        }
       },
       "Bot": {
         "type": "object",
@@ -3046,7 +3080,10 @@
         },
         "required": [
           "username"
-        ]
+        ],
+        "example": {
+          "username": "flowers_demo_bot"
+        }
       },
       "Connection": {
         "type": "object",
@@ -3199,7 +3236,10 @@
         },
         "required": [
           "status"
-        ]
+        ],
+        "example": {
+          "status": "in_progress"
+        }
       },
       "Statistics": {
         "type": "object",
