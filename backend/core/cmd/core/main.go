@@ -4,11 +4,15 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"github.com/T1mC0de/bot_constructor/backend/core/internal/cabinet"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -46,9 +50,42 @@ func run() error {
 		return importJSON(ctx, store)
 	}
 
+	var cabinetReady bool
+	if err := store.DB().QueryRowContext(context.Background(), "SELECT to_regclass('cabinet_users') IS NOT NULL AND to_regclass('cabinet_updates') IS NOT NULL").Scan(&cabinetReady); err != nil {
+		return err
+	}
+	if !cabinetReady {
+		return errors.New("cabinet schema is missing; apply all core migrations")
+	}
+	key, err := base64.StdEncoding.DecodeString(os.Getenv("TOKEN_ENCRYPTION_KEY"))
+	if err != nil {
+		return errors.New("TOKEN_ENCRYPTION_KEY must be base64")
+	}
+	v2 := cabinet.New(store.DB(), cabinet.Config{
+		ManagerToken: os.Getenv("TELEGRAM_MANAGER_TOKEN"), ManagerUsername: os.Getenv("TELEGRAM_MANAGER_USERNAME"),
+		ManagerSecret: os.Getenv("TELEGRAM_MANAGER_SECRET"), PublicURL: os.Getenv("PUBLIC_URL"), EncryptionKey: key,
+		SMTPAddress: os.Getenv("SMTP_ADDRESS"), SMTPUsername: os.Getenv("SMTP_USERNAME"),
+		SMTPPassword: os.Getenv("SMTP_PASSWORD"), SMTPFrom: os.Getenv("SMTP_FROM"),
+	}).Handler()
+	legacy := api.NewHandler(store)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v2/") {
+			v2.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/") {
+			host, _, _ := net.SplitHostPort(r.RemoteAddr)
+			ip := net.ParseIP(host)
+			if os.Getenv("PUBLIC_URL") != "" || ip == nil || !ip.IsLoopback() {
+				http.Error(w, "legacy API is loopback-only", http.StatusForbidden)
+				return
+			}
+		}
+		legacy.ServeHTTP(w, r)
+	})
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           api.NewHandler(store),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
