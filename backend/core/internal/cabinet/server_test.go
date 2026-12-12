@@ -68,7 +68,7 @@ func payload(t *testing.T, w *httptest.ResponseRecorder, status int) map[string]
 func login(t *testing.T, s *Server, email string) (string, string) {
 	t.Helper()
 	var code string
-	s.sendCode = func(_ context.Context, _ string, value string) error { code = value; return nil }
+	s.sendCode = func(_ context.Context, _ string, value string, _ string) error { code = value; return nil }
 	challenge := payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", fmt.Sprintf(`{"email":%q}`, email)), 202)
 	id := challenge["challenge_id"].(string)
 	body := fmt.Sprintf(`{"challenge_id":%q,"code":%q}`, id, code)
@@ -128,7 +128,7 @@ func TestCabinetOwnershipAndPersistence(t *testing.T) {
 }
 func TestOTPAttemptsAndRateLimit(t *testing.T) {
 	s := testServer(t)
-	s.sendCode = func(context.Context, string, string) error { return nil }
+	s.sendCode = func(context.Context, string, string, string) error { return nil }
 	challenge := payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"owner@example.test"}`), 202)
 	payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"owner@example.test"}`), 429)
 	for i := 0; i < 6; i++ {
@@ -271,7 +271,7 @@ func TestSurveyConcurrentEdits(t *testing.T) {
 func TestExplicitRegistrationAndLogin(t *testing.T) {
 	s := testServer(t)
 	var code string
-	s.sendCode = func(_ context.Context, _ string, value string) error { code = value; return nil }
+	s.sendCode = func(_ context.Context, _ string, value string, _ string) error { code = value; return nil }
 	challenge := payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"new@example.test"}`), 202)
 	id := challenge["challenge_id"].(string)
 	verify := func(intent, name, value string) *httptest.ResponseRecorder {
@@ -316,4 +316,29 @@ func TestDeletePollingBotWithoutTelegramAccess(t *testing.T) {
 	})}
 	payload(t, request(t, s, "DELETE", "/api/v2/bots/"+id, token, ""), 204)
 	payload(t, request(t, s, "GET", "/api/v2/bots/"+id, token, ""), 404)
+}
+
+func TestChallengeEmailGreeting(t *testing.T) {
+	s := testServer(t)
+	_, owner := login(t, s, "named@example.test")
+	if _, err := s.db.Exec("UPDATE cabinet_users SET name='Анна' WHERE id=$1", owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec("DELETE FROM cabinet_challenges"); err != nil {
+		t.Fatal(err)
+	}
+	var greeting string
+	s.sendCode = func(_ context.Context, _ string, _ string, name string) error { greeting = name; return nil }
+	payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"named@example.test","name":"Другое имя"}`), 202)
+	if greeting != "Анна" {
+		t.Fatal("saved profile name should take precedence")
+	}
+	payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"registration@example.test","name":" Александра "}`), 202)
+	if greeting != "Александра" {
+		t.Fatal("registration name missing")
+	}
+	payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"anonymous@example.test"}`), 202)
+	if greeting != "" {
+		t.Fatal("unknown name must use a generic greeting")
+	}
 }

@@ -66,8 +66,11 @@ export interface Statistics {
 }
 const base = "/api/v2";
 const botPath = (id: string) => base + "/bots/" + encodeURIComponent(id);
-export function requestCode(email: string) {
-  return request<Challenge>("POST", base + "/auth/challenges", { email });
+export function requestCode(email: string, name?: string) {
+  return request<Challenge>("POST", base + "/auth/challenges", {
+    email,
+    ...(name ? { name } : {}),
+  });
 }
 export function verifyCode(
   challenge_id: string,

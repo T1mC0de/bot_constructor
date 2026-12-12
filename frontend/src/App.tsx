@@ -187,7 +187,6 @@ export default function App() {
           </button>
           {inBot && (
             <div className="bot-subnav" aria-label="Разделы выбранного бота">
-              <span className="nav-caption">Выбранный бот</span>
               {[
                 ["editor", "Редактор"],
                 ["connection", "Подключение"],

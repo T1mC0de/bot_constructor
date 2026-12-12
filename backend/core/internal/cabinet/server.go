@@ -35,7 +35,7 @@ type Server struct {
 	db       *sql.DB
 	config   Config
 	http     *http.Client
-	sendCode func(context.Context, string, string) error
+	sendCode func(context.Context, string, string, string) error
 }
 type User struct {
 	ID         string `json:"id"`
@@ -173,9 +173,14 @@ func (s *Server) authenticate(r *http.Request) (User, error) {
 func (s *Server) challenge(w http.ResponseWriter, r *http.Request, _ User) error {
 	var in struct {
 		Email string `json:"email"`
+		Name  string `json:"name"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if len([]rune(in.Name)) > 100 {
+		return bad("имя должно содержать не больше 100 символов")
 	}
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	address, err := mail.ParseAddress(in.Email)
@@ -213,10 +218,17 @@ func (s *Server) challenge(w http.ResponseWriter, r *http.Request, _ User) error
 	if _, err = tx.ExecContext(r.Context(), `INSERT INTO cabinet_challenges(id,email,digest,expires_at,ip) VALUES($1,$2,$3,$4,$5)`, id, in.Email, digest(id+code), expires, ip); err != nil {
 		return err
 	}
+	var savedName string
+	if err = tx.QueryRowContext(r.Context(), "SELECT name FROM cabinet_users WHERE email=$1", in.Email).Scan(&savedName); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if savedName != "" {
+		in.Name = savedName
+	}
 	if err = tx.Commit(); err != nil {
 		return err
 	}
-	if err = s.sendCode(r.Context(), in.Email, code); err != nil {
+	if err = s.sendCode(r.Context(), in.Email, code, in.Name); err != nil {
 		return unavailable()
 	}
 	return respond(w, 202, map[string]any{"challenge_id": id, "expires_at": expires})
@@ -321,7 +333,7 @@ func (s *Server) profile(w http.ResponseWriter, r *http.Request, u User) error {
 	}
 	return respond(w, 200, u)
 }
-func (s *Server) mailCode(_ context.Context, email, code string) error {
+func (s *Server) mailCode(_ context.Context, email, code, name string) error {
 	c := s.config
 	if c.SMTPAddress == "" || c.SMTPFrom == "" {
 		return unavailable()
@@ -367,7 +379,11 @@ func (s *Server) mailCode(_ context.Context, email, code string) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(data, "From: %s\r\nTo: %s\r\nSubject: BotKonstructor login code\r\n\r\n%s\r\n", c.SMTPFrom, email, code)
+	message, err := confirmationEmail(c.SMTPFrom, email, code, name)
+	if err != nil {
+		return err
+	}
+	_, err = data.Write(message)
 	if err != nil {
 		return err
 	}

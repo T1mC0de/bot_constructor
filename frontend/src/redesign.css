@@ -664,3 +664,7 @@ textarea[aria-invalid="true"] {
 .questions {
   gap: 20px;
 }
+
+.legacy-drafts > p + .action-row {
+  margin-top: 16px;
+}
