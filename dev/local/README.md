@@ -1,8 +1,7 @@
 # Демонстрация на localhost
 
 Нужны Docker Desktop, openssl и доступ в интернет для Docker-образов и настоящего
-Telegram. Собственный домен и HTTPS не требуются. Код запуска находится в ветке
-codex/trello-96-backend, PR #28.
+Telegram. Собственный домен и HTTPS не требуются. Запускайте скрипт из актуальной версии проекта.
 
 Из корня проекта:
 
@@ -11,9 +10,10 @@ codex/trello-96-backend, PR #28.
 ```
 
 Команда создаёт .env.local с локальным паролем базы, ключом шифрования и секретом,
-поднимает отдельную PostgreSQL с миграциями, core и локальную почту Mailpit.
+поднимает PostgreSQL с миграциями, core, фронтенд, Swagger и почту Mailpit.
 Повторный запуск сохраняет ключи и данные.
 
+- Фронтенд — http://localhost:8080
 - API — http://localhost:8081
 - Почтовый ящик — http://localhost:8025
 - Swagger UI — http://localhost:8082
@@ -76,8 +76,8 @@ docker compose --env-file .env.local -f compose.local.yaml logs --tail=100 core
 ```
 
 Тесты подменяют только Telegram HTTP. Живой сценарий требует вашего менеджера
-и подтверждений в Telegram. Фронтенд ещё использует старые контракты,
-эта демонстрация проходит через Postman и Telegram.
+и подтверждений в Telegram. Фронтенд подключён к API v2. Путь можно пройти через браузер и Telegram,
+а отдельные операции проверить через Swagger или Postman.
 
 ## Работа через Swagger UI
 

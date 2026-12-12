@@ -1,326 +1,351 @@
-import { useState } from "react";
-import OrdersList from "./OrdersList.tsx";
-import SurveyEditor from "./SurveyEditor.tsx";
-import { saveSurvey, errorMessage } from "./api.ts";
-import type { Survey } from "./api.ts";
-import "./redesign.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CabinetAPI } from "./cabinet.ts";
+import type { Session, User } from "./cabinet.ts";
+import Login from "./Login.tsx";
+import { BotList, Templates, BotHeading } from "./Bots.tsx";
+import BotEditor from "./BotEditor.tsx";
+import Connection from "./Connection.tsx";
+import Applications from "./Applications.tsx";
+import Statistics from "./Statistics.tsx";
+import Account from "./Account.tsx";
+import { Failure, Loading } from "./ui.tsx";
 
-interface Draft {
-  id: string;
-  name: string;
-  survey: Survey;
-  admin: string;
-  username: string;
-}
-const templates = [
-  {
-    title: "Принимать заказы",
-    questions: [
-      "Что хотите заказать?",
-      "На какую дату?",
-      "Как с вами связаться?",
-    ],
-  },
-  {
-    title: "Записывать клиентов",
-    questions: [
-      "На какую услугу?",
-      "В какой день удобно?",
-      "Как с вами связаться?",
-    ],
-  },
-  {
-    title: "Собирать заявки",
-    questions: [
-      "Чем можем помочь?",
-      "Расскажите подробнее",
-      "Как с вами связаться?",
-    ],
-  },
-];
-const key = "botconstructor-drafts-v1";
-function readDrafts(): Draft[] {
+const sessionKey = "botconstructor-session-v2";
+function readToken() {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) || "[]");
-    if (!Array.isArray(value)) return [];
-    return value.filter(
-      (item): item is Draft =>
-        item &&
-        typeof item.id === "string" &&
-        typeof item.name === "string" &&
-        typeof item.admin === "string" &&
-        typeof item.username === "string" &&
-        typeof item.survey?.greeting === "string" &&
-        Array.isArray(item.survey.questions) &&
-        item.survey.questions.every(
-          (q: { id?: unknown; text?: unknown }) =>
-            typeof q.id === "string" && typeof q.text === "string",
-        ),
-    );
+    return sessionStorage.getItem(sessionKey) || "";
   } catch {
-    return [];
+    return "";
   }
+}
+function rememberToken(token: string) {
+  try {
+    if (token) sessionStorage.setItem(sessionKey, token);
+    else sessionStorage.removeItem(sessionKey);
+  } catch {
+    /* The current session also stays in memory. */
+  }
+}
+function savedGoal() {
+  return sessionStorage.getItem("botconstructor-goal") || "";
 }
 
 export default function App() {
-  const [page, setPage] = useState("landing");
-  const [drafts, setDrafts] = useState(readDrafts);
-  const [selected, setSelected] = useState("");
-  const [notice, setNotice] = useState("");
-  const [saving, setSaving] = useState(false);
-  const current = drafts.find((draft) => draft.id === selected);
-  function persist(next: Draft[]) {
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-      setDrafts(next);
-      setNotice("Черновик сохранён в этом браузере");
-    } catch {
-      setNotice("Не удалось сохранить черновик. Освободите место в браузере.");
-    }
-  }
-  function update(patch: Partial<Draft>) {
-    persist(
-      drafts.map((draft) =>
-        draft.id === selected ? { ...draft, ...patch } : draft,
-      ),
+  const [route, setRoute] = useState(window.location.hash.slice(1) || "/");
+  const [token, setToken] = useState(readToken);
+  const [user, setUser] = useState<User>();
+  const [initializing, setInitializing] = useState(Boolean(token));
+  const [error, setError] = useState<unknown>();
+  const [attempt, setAttempt] = useState(0);
+  const [message, setMessage] = useState("");
+  const dirty = useRef(false);
+  const api = useMemo(() => new CabinetAPI(token), [token]);
+  const onDirty = useCallback((value: boolean) => {
+    dirty.current = value;
+  }, []);
+  const navigate = useCallback((path: string) => {
+    if (path === (window.location.hash.slice(1) || "/")) return;
+    if (
+      dirty.current &&
+      !window.confirm("Есть несохранённые изменения. Покинуть редактор?")
+    )
+      return;
+    dirty.current = false;
+    window.location.hash = path;
+  }, []);
+  useEffect(() => {
+    let previous = window.location.hash.slice(1) || "/";
+    const change = () => {
+      const next = window.location.hash.slice(1) || "/";
+      if (
+        dirty.current &&
+        !window.confirm("Есть несохранённые изменения. Покинуть редактор?")
+      ) {
+        window.history.replaceState(null, "", "#" + previous);
+        return;
+      }
+      dirty.current = false;
+      previous = next;
+      setRoute(next);
+    };
+    const unload = (event: BeforeUnloadEvent) => {
+      if (dirty.current) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("hashchange", change);
+    window.addEventListener("beforeunload", unload);
+    return () => {
+      window.removeEventListener("hashchange", change);
+      window.removeEventListener("beforeunload", unload);
+    };
+  }, []);
+  useEffect(() => {
+    const expired = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== token) return;
+      rememberToken("");
+      setToken("");
+      setUser(undefined);
+      dirty.current = false;
+      setInitializing(false);
+      setMessage("Сессия истекла. Войдите снова.");
+      window.location.hash = "/login";
+    };
+    window.addEventListener("cabinet-session-expired", expired);
+    return () => window.removeEventListener("cabinet-session-expired", expired);
+  }, [token]);
+  useEffect(() => {
+    let ignore = false;
+    if (!token) return;
+    api.profile().then(
+      (profile) => {
+        if (!ignore) {
+          setUser(profile);
+          setInitializing(false);
+        }
+      },
+      (failure) => {
+        if (!ignore) {
+          setError(failure);
+          setInitializing(false);
+        }
+      },
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [api, token, attempt]);
+  function begin(goal = "") {
+    if (goal) sessionStorage.setItem("botconstructor-goal", goal);
+    else sessionStorage.removeItem("botconstructor-goal");
+    navigate(
+      token && user ? "/templates" + (goal ? "/" + goal : "") : "/login",
     );
   }
-  function create(index: number) {
-    const draft: Draft = {
-      id: crypto.randomUUID(),
-      name: templates[index].title,
-      admin: "",
-      username: "",
-      survey: {
-        greeting: "Здравствуйте! Помогу оставить заявку.",
-        questions: templates[index].questions.map((text) => ({
-          id: crypto.randomUUID().replaceAll("-", ""),
-          text,
-        })),
-      },
-    };
-    persist([...drafts, draft]);
-    setSelected(draft.id);
-    setPage("editor");
+  function login(session: Session) {
+    setInitializing(true);
+    setError(undefined);
+    rememberToken(session.access_token);
+    setToken(session.access_token);
+    setUser(session.user);
+    setMessage("");
+    const goal = savedGoal();
+    navigate(goal ? "/templates/" + goal : "/bots");
   }
-  async function activate() {
-    if (!current) return;
-    setSaving(true);
-    try {
-      await saveSurvey(current.survey);
-      setNotice(
-        "Вопросы сохранены на сервере для подключённого бота. Запуск нового Telegram-бота ожидает подключения менеджера.",
-      );
-    } catch (error) {
-      setNotice(errorMessage(error));
-    } finally {
-      setSaving(false);
-    }
+  async function logout() {
+    await api.logout();
+    rememberToken("");
+    setToken("");
+    setUser(undefined);
+    navigate("/");
   }
-  const goals = (
-    <div className="goal-list">
-      {templates.map((template, index) => (
-        <button key={template.title} onClick={() => create(index)}>
-          {template.title}
-          <span aria-hidden="true">→</span>
-        </button>
-      ))}
-    </div>
-  );
+  const parts = route.split("/").filter(Boolean);
+  const page = parts[0] || "landing";
+  const id = parts[1] || "";
+  const section = parts[2] || "editor";
+  const inBot = page === "bots" && Boolean(id);
+  let screen;
+  if (page === "landing") screen = <Landing begin={begin} />;
+  else if (!token || page === "login")
+    screen = <Login onLogin={login} message={message} />;
+  else if (initializing)
+    screen = (
+      <main className="workspace-main">
+        <Loading />
+      </main>
+    );
+  else if (error !== undefined)
+    screen = (
+      <main className="workspace-main">
+        <Failure
+          error={error}
+          retry={() => {
+            setInitializing(true);
+            setError(undefined);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </main>
+    );
+  else
+    screen = (
+      <div className="workspace">
+        <nav className="sidebar" aria-label="Кабинет">
+          <button
+            aria-current={page === "bots" && !inBot ? "page" : undefined}
+            onClick={() => navigate("/bots")}
+          >
+            Мои боты
+          </button>
+          {inBot && (
+            <>
+              {[
+                ["editor", "Редактор"],
+                ["connection", "Подключение"],
+                ["orders", "Заявки"],
+                ["statistics", "Статистика"],
+              ].map(([path, label]) => (
+                <button
+                  key={path}
+                  aria-current={section === path ? "page" : undefined}
+                  onClick={() => navigate("/bots/" + id + "/" + path)}
+                >
+                  {label}
+                </button>
+              ))}
+            </>
+          )}
+          <button
+            aria-current={page === "account" ? "page" : undefined}
+            onClick={() => navigate("/account")}
+          >
+            Аккаунт
+          </button>
+        </nav>
+        <main className="workspace-main" key={token + route}>
+          {inBot && <BotHeading api={api} id={id} />}
+          {page === "bots" && !inBot && (
+            <BotList api={api} navigate={navigate} userId={user!.id} />
+          )}
+          {page === "templates" && (
+            <Templates api={api} navigate={navigate} goal={id || savedGoal()} />
+          )}
+          {page === "account" && (
+            <Account api={api} onUser={setUser} onLogout={logout} />
+          )}
+          {inBot && section === "editor" && (
+            <BotEditor
+              api={api}
+              id={id}
+              navigate={navigate}
+              onDirty={onDirty}
+            />
+          )}
+          {inBot && section === "connection" && (
+            <Connection api={api} id={id} />
+          )}
+          {inBot && section === "orders" && (
+            <Applications
+              api={api}
+              id={id}
+              orderId={parts[3]}
+              navigate={navigate}
+            />
+          )}
+          {inBot && section === "statistics" && (
+            <Statistics api={api} id={id} />
+          )}
+          {(!["bots", "templates", "account"].includes(page) ||
+            (inBot &&
+              !["editor", "connection", "orders", "statistics"].includes(
+                section,
+              ))) && (
+            <>
+              <h1>Страница не найдена</h1>
+              <button onClick={() => navigate("/bots")}>К моим ботам</button>
+            </>
+          )}
+        </main>
+      </div>
+    );
   return (
     <div className="product">
       <header className="product-header">
-        <button className="wordmark" onClick={() => setPage("landing")}>
+        <button className="wordmark" onClick={() => navigate("/")}>
           Ботконструктор
         </button>
-        <button onClick={() => setPage("home")}>Мои боты</button>
-      </header>
-      {page === "landing" ? (
-        <main className="landing">
-          <section className="hero">
-            <div>
-              <div className="red-line" />
-              <h1>
-                Ваш бот
-                <br />
-                принимает заявки
-              </h1>
-              <p>
-                Создайте Telegram-бота для своего бизнеса. Он задаст нужные
-                вопросы и соберёт ответы в одном месте.
-              </p>
-              <button className="primary" onClick={() => setPage("templates")}>
-                Создать бота →
-              </button>
-            </div>
-            <div className="goal-panel">
-              <h2>Выберите цель</h2>
-              {goals}
-            </div>
-          </section>
-          <section className="steps">
-            <h2>От идеи до первой заявки</h2>
-            <div className="step-grid">
-              {["Выберите вопросы", "Настройте ответы", "Поделитесь ботом"].map(
-                (text, index) => (
-                  <article className="ui-card" key={text}>
-                    <span>{index + 1}</span>
-                    <h3>{text}</h3>
-                  </article>
-                ),
-              )}
-            </div>
-          </section>
-          <section className="faq">
-            <h2>Что понадобится</h2>
-            <details>
-              <summary>Нужно ли уметь программировать?</summary>
-              <p>
-                Выберите вопросы и при необходимости добавьте кнопки ответа.
-                Программирование, настройку в Telegram и хранение на сервере мы
-                берём на себя.
-              </p>
-            </details>
-            <details>
-              <summary>Где покупатели найдут бота?</summary>
-              <p>
-                В Telegram по выбранному вами никнейму бота. Ссылку можно
-                разместить на сайте и в профиле бизнеса.
-              </p>
-            </details>
-            <details>
-              <summary>Как долго будет делаться бот?</summary>
-              <p>
-                Сценарий готов моментально после выбора вопросов. Для запуска в
-                Telegram потребуется подтвердить создание бота через менеджера.
-              </p>
-            </details>
-          </section>
-        </main>
-      ) : (
-        <div className="workspace">
-          <nav className="sidebar" aria-label="Кабинет">
-            <button onClick={() => setPage("home")}>Мои боты</button>
-            {current && (
-              <button onClick={() => setPage("editor")}>Редактор</button>
-            )}
-            <button onClick={() => setPage("orders")}>Заявки</button>
-          </nav>
-          <main className="workspace-main">
-            {page === "home" && (
-              <>
-                <h1>Мои боты</h1>
-                <p>Продолжите настройку или создайте нового бота.</p>
-                <div className="draft-list">
-                  {drafts.map((draft) => (
-                    <article className="ui-card" key={draft.id}>
-                      <h2>
-                        {draft.name} <small>Черновик</small>
-                      </h2>
-                      <p>Сохранён в этом браузере</p>
-                      <button
-                        onClick={() => {
-                          setSelected(draft.id);
-                          setPage("editor");
-                        }}
-                      >
-                        Продолжить настройку
-                      </button>
-                    </article>
-                  ))}
-                </div>
-                <button
-                  className="primary"
-                  onClick={() => setPage("templates")}
-                >
-                  + Создать нового бота
-                </button>
-              </>
-            )}
-            {page === "templates" && (
-              <>
-                <h1>Выберите задачу бота</h1>
-                <p>Готовые вопросы можно изменить под свой бизнес.</p>
-                {goals}
-              </>
-            )}
-            {page === "editor" && current && (
-              <>
-                <h1>Что бот спросит у клиента</h1>
-                <label className="field">
-                  Название бота
-                  <input
-                    value={current.name}
-                    maxLength={60}
-                    onChange={(event) => update({ name: event.target.value })}
-                  />
-                </label>
-                <SurveyEditor
-                  key={current.id}
-                  initial={current.survey}
-                  onSave={(survey) => update({ survey })}
-                />
-                <button className="primary" onClick={() => setPage("launch")}>
-                  Дальше · подключить Telegram
-                </button>
-              </>
-            )}
-            {page === "launch" && current && (
-              <>
-                <h1>Подключить Telegram</h1>
-                <p>
-                  Создание через менеджера ботов позволяет обойтись без
-                  BotFather. Владелец подтверждает создание в Telegram.
-                </p>
-                <div className="ui-card connection">
-                  <label className="field">
-                    Ваш никнейм администратора в Telegram
-                    <input
-                      value={current.admin}
-                      placeholder="@yourname"
-                      onChange={(event) =>
-                        update({ admin: event.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    Желаемый никнейм бота
-                    <input
-                      value={current.username}
-                      placeholder="flowers_shop_bot"
-                      onChange={(event) =>
-                        update({ username: event.target.value })
-                      }
-                    />
-                  </label>
-                  <p className="hint">
-                    Менеджер ещё не подключён к сервису. Эти данные сохраняются
-                    в черновике. Доступность никнейма подтвердит Telegram.
-                  </p>
-                  <button disabled={saving} onClick={() => void activate()}>
-                    Сохранить вопросы на сервере
-                  </button>
-                  <p className="hint">
-                    Текущий сервер обслуживает одну активную анкету. Сохранение
-                    заменит вопросы подключённого бота.
-                  </p>
-                </div>
-              </>
-            )}
-            {page === "orders" && (
-              <>
-                <h1>Заявки</h1>
-                <OrdersList />
-              </>
-            )}
-            {notice && (
-              <p role="status" className="notice">
-                {notice}
-              </p>
-            )}
-          </main>
+        <div className="action-row">
+          <button onClick={() => navigate(token ? "/bots" : "/login")}>
+            {token ? "Мои боты" : "Войти"}
+          </button>
+          {user && token && (
+            <button onClick={() => navigate("/account")}>
+              {user.name || "Аккаунт"}
+            </button>
+          )}
         </div>
-      )}
+      </header>
+      {screen}
     </div>
+  );
+}
+
+function Landing({ begin }: { begin: (goal?: string) => void }) {
+  return (
+    <main className="landing">
+      <section className="hero">
+        <div>
+          <div className="red-line" />
+          <h1>
+            Ваш бот
+            <br />
+            принимает заявки
+          </h1>
+          <p>
+            Создайте Telegram-бота для своего бизнеса. Он задаст нужные вопросы
+            и соберёт ответы в одном месте.
+          </p>
+          <button className="primary" onClick={() => begin()}>
+            Создать бота →
+          </button>
+        </div>
+        <div className="goal-panel">
+          <h2>Выберите цель</h2>
+          <div className="goal-list">
+            {[
+              ["orders", "Принимать заказы"],
+              ["booking", "Записывать клиентов"],
+              ["leads", "Собирать заявки"],
+            ].map(([goal, label]) => (
+              <button key={goal} onClick={() => begin(goal)}>
+                {label}
+                <span aria-hidden="true">→</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section className="steps">
+        <h2>От идеи до первой заявки</h2>
+        <div className="step-grid">
+          {[
+            "Выберите вопросы",
+            "Подтвердите бота в Telegram",
+            "Поделитесь ссылкой",
+          ].map((label, index) => (
+            <article className="ui-card" key={label}>
+              <span>{index + 1}</span>
+              <h3>{label}</h3>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="faq">
+        <h2>Что понадобится</h2>
+        <details>
+          <summary>Нужно ли уметь программировать?</summary>
+          <p>
+            Выберите вопросы и при необходимости добавьте кнопки ответа.
+            Программирование, настройку в Telegram и хранение на сервере мы
+            берём на себя.
+          </p>
+        </details>
+        <details>
+          <summary>Где покупатели найдут бота?</summary>
+          <p>
+            В Telegram по выбранному вами никнейму. Ссылку можно разместить на
+            сайте и в профиле бизнеса.
+          </p>
+        </details>
+        <details>
+          <summary>Как долго будет делаться бот?</summary>
+          <p>
+            Сценарий готов моментально после выбора вопросов. Подтвердите
+            создание в Telegram и нажмите «Запустить бота».
+          </p>
+        </details>
+      </section>
+    </main>
   );
 }

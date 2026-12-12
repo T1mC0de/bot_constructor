@@ -57,6 +57,18 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${LOCAL_WEB_PORT:-8080}:8080"
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   swagger:
     image: swaggerapi/swagger-ui:v5.32.0
     environment:

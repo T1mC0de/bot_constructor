@@ -82,17 +82,21 @@ export async function getOrders(): Promise<Order[]> {
   return (await request<Order[] | null>("GET", ORDERS_PATH)) ?? [];
 }
 
-async function request<T>(
+export async function request<T>(
   method: string,
   path: string,
   body?: unknown,
+  options: { token?: string; headers?: Record<string, string> } = {},
 ): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
       method,
-      headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: {
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...options.headers,
+        ...(options.token ? { Authorization: "Bearer " + options.token } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
