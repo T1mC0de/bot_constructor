@@ -1,7 +1,9 @@
+import { Input } from "./Input.tsx";
 import { useCallback, useState } from "react";
 import { CabinetAPI, botStatuses } from "./cabinet.ts";
 import type { Bot } from "./cabinet.ts";
 import LegacyDrafts from "./LegacyDrafts.tsx";
+import { Modal } from "./Modal.tsx";
 import { Failure, Loading } from "./ui.tsx";
 import { useLoad } from "./useLoad.ts";
 
@@ -77,7 +79,7 @@ export function BotList({
                   Заявки
                 </button>
                 <button
-                  onClick={() => navigate("/bots/" + bot.id + "/statistics")}
+                  onClick={() => navigate("/account/statistics/" + bot.id)}
                 >
                   Статистика
                 </button>
@@ -100,31 +102,33 @@ export function BotList({
       </button>
       <LegacyDrafts api={api} userId={userId} onImported={load.reload} />
       {deleting && (
-        <section
-          className="ui-card confirm-panel"
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby="delete-title"
+        <Modal
+          title="delete-title"
+          onClose={() => {
+            if (!busy) setDeleting(undefined);
+          }}
         >
-          <h2 id="delete-title">Удалить «{deleting.name}»?</h2>
-          <p>
-            Анкета, заявки и статистика будут удалены из сервиса.
-            Telegram-аккаунт бота останется у вас.
-          </p>
-          <div className="action-row">
-            <button
-              disabled={busy}
-              className="danger-button"
-              onClick={() => void remove()}
-            >
-              {busy ? "Удаление…" : "Удалить навсегда"}
-            </button>
-            <button disabled={busy} onClick={() => setDeleting(undefined)}>
-              Отмена
-            </button>
-          </div>
-          {error !== undefined && <Failure error={error} />}
-        </section>
+          <section className="confirm-panel">
+            <h2 id="delete-title">Удалить «{deleting.name}»?</h2>
+            <p>
+              Анкета, заявки и статистика будут удалены из сервиса.
+              Telegram-аккаунт бота останется у вас.
+            </p>
+            <div className="action-row">
+              <button
+                disabled={busy}
+                className="danger-button"
+                onClick={() => void remove()}
+              >
+                {busy ? "Удаление…" : "Удалить навсегда"}
+              </button>
+              <button disabled={busy} onClick={() => setDeleting(undefined)}>
+                Отмена
+              </button>
+            </div>
+            {error !== undefined && <Failure error={error} />}
+          </section>
+        </Modal>
       )}
     </>
   );
@@ -185,17 +189,12 @@ export function Templates({
                   onClick={() => setSelected(template.id)}
                 >
                   <strong>{template.name}</strong>
-                  <span>
-                    {template.survey.questions
-                      .map((question) => question.text)
-                      .join(" · ")}
-                  </span>
                 </button>
               ))}
             </div>
             <label className="field">
               Название бота
-              <input
+              <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 maxLength={64}

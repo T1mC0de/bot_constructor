@@ -1,18 +1,69 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CabinetAPI, orderStatuses } from "./cabinet.ts";
 import { Failure, Loading } from "./ui.tsx";
 import { useLoad } from "./useLoad.ts";
 
+const emptyIds: string[] = [];
+
 export default function Statistics({
   api,
   id,
+  ids = emptyIds,
 }: {
   api: CabinetAPI;
-  id: string;
+  id?: string;
+  ids?: string[];
 }) {
   const [days, setDays] = useState(7);
   const load = useLoad(
-    useCallback(() => api.statistics(id, days), [api, id, days]),
+    useCallback(async () => {
+      const results = await Promise.all(
+        (id ? [id] : ids).map((botId) => api.statistics(botId, days)),
+      );
+      const total = {
+        started: 0,
+        answered: 0,
+        submitted: 0,
+        conversion: 0,
+        by_status: { new: 0, in_progress: 0, done: 0 },
+        by_day: [] as {
+          date: string;
+          started: number;
+          answered: number;
+          submitted: number;
+        }[],
+      };
+      const dates = new Map<
+        string,
+        { date: string; started: number; answered: number; submitted: number }
+      >();
+      for (const result of results) {
+        total.started += result.started;
+        total.answered += result.answered;
+        total.submitted += result.submitted;
+        for (const status of ["new", "in_progress", "done"] as const)
+          total.by_status[status] += result.by_status[status];
+        for (const day of result.by_day) {
+          const previous = dates.get(day.date) || {
+            date: day.date,
+            started: 0,
+            answered: 0,
+            submitted: 0,
+          };
+          dates.set(day.date, {
+            date: day.date,
+            started: previous.started + day.started,
+            answered: previous.answered + day.answered,
+            submitted: previous.submitted + day.submitted,
+          });
+        }
+      }
+      total.conversion = total.started ? total.submitted / total.started : 0;
+      total.by_day = [...dates.values()].sort((a, b) =>
+        a.date.localeCompare(b.date),
+      );
+      return total;
+    }, [api, id, ids, days]),
   );
   const data = load.data;
   return (
@@ -145,6 +196,71 @@ export default function Statistics({
             </div>
           </section>
         </>
+      )}
+    </>
+  );
+}
+
+export function AccountStatistics({
+  api,
+  selected,
+  navigate,
+}: {
+  api: CabinetAPI;
+  selected: string;
+  navigate: (path: string) => void;
+}) {
+  const bots = useLoad(useCallback(() => api.bots(), [api]));
+  const ids = useMemo(
+    () => bots.data?.items.map((bot) => bot.id) || [],
+    [bots.data],
+  );
+  if (bots.loading) return <Loading />;
+  if (bots.error !== undefined)
+    return <Failure error={bots.error} retry={bots.reload} />;
+  const found = !selected || ids.includes(selected);
+  return (
+    <>
+      <p className="nav-caption">Аккаунт / Статистика</p>
+      <label className="field compact-field">
+        Бот
+        <select
+          value={selected}
+          onChange={(event) =>
+            navigate(
+              "/account/statistics" +
+                (event.target.value ? "/" + event.target.value : ""),
+            )
+          }
+        >
+          <option value="">Все боты</option>
+          {bots.data?.items.map((bot) => (
+            <option key={bot.id} value={bot.id}>
+              {bot.name}
+            </option>
+          ))}
+          {!found && <option value={selected}>Бот недоступен</option>}
+        </select>
+      </label>
+      {!ids.length ? (
+        <section className="ui-card">
+          <h1>Статистика</h1>
+          <p>Создайте первого бота, чтобы здесь появились диалоги и заявки.</p>
+        </section>
+      ) : found ? (
+        <>
+          <Statistics api={api} id={selected || undefined} ids={ids} />
+          {!selected && (
+            <p className="hint">
+              Показатели суммируются по ботам: один покупатель в двух ботах
+              учитывается отдельно.
+            </p>
+          )}
+        </>
+      ) : (
+        <p role="alert" className="form-error">
+          Бот удалён или недоступен. Выберите другой.
+        </p>
       )}
     </>
   );

@@ -4,6 +4,7 @@ import type { Bot } from "./cabinet.ts";
 import { ApiError } from "./api.ts";
 import type { Survey } from "./api.ts";
 import { validateSurvey } from "./validation.ts";
+import { Modal } from "./Modal.tsx";
 import { Failure } from "./ui.tsx";
 
 interface LegacyDraft {
@@ -61,6 +62,7 @@ export default function LegacyDrafts({
   userId: string;
   onImported: () => void;
 }) {
+  const [deleting, setDeleting] = useState<LegacyDraft>();
   const [drafts, setDrafts] = useState(readDrafts);
   const [imports, setImports] = useState(readImports);
   const [busy, setBusy] = useState("");
@@ -74,7 +76,7 @@ export default function LegacyDrafts({
         throw new Error(
           "В старом черновике нужно исправить данные: " +
             invalid.map((item) => item.message).join(". ") +
-            ". Скачайте его, чтобы сохранить тексты.",
+            ". Перенос не выполнен; черновик сохранён в этом браузере.",
         );
       const key = userId + ":" + draft.id;
       let bot: Bot | undefined;
@@ -124,17 +126,45 @@ export default function LegacyDrafts({
           >
             {busy === draft.id ? "Переносим…" : "Перенести в аккаунт"}
           </button>
-          <a
-            download="bot-draft.json"
-            href={
-              "data:application/json;charset=utf-8," +
-              encodeURIComponent(JSON.stringify(draft.survey, null, 2))
-            }
+          <button
+            className="danger-button"
+            disabled={Boolean(busy)}
+            onClick={() => setDeleting(draft)}
           >
-            Скачать вопросы
-          </a>
+            Удалить черновик
+          </button>
         </div>
       ))}
+      {deleting && (
+        <Modal
+          title="delete-draft-title"
+          onClose={() => setDeleting(undefined)}
+        >
+          <h2 id="delete-draft-title">Удалить черновик «{deleting.name}»?</h2>
+          <p>
+            Он будет удалён из этого браузера. Восстановить его не получится.
+          </p>
+          <div className="action-row">
+            <button
+              className="danger-button"
+              onClick={() => {
+                try {
+                  const next = drafts.filter((item) => item.id !== deleting.id);
+                  localStorage.setItem(draftKey, JSON.stringify(next));
+                  setDrafts(next);
+                  setDeleting(undefined);
+                } catch (failure) {
+                  setError(failure);
+                  setDeleting(undefined);
+                }
+              }}
+            >
+              Удалить навсегда
+            </button>
+            <button onClick={() => setDeleting(undefined)}>Отмена</button>
+          </div>
+        </Modal>
+      )}
       {error !== undefined && <Failure error={error} />}
     </section>
   );

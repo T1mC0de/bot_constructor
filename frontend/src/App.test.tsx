@@ -73,6 +73,7 @@ test("landing intent survives email login, creates server bot and saves answer b
   render(<App />);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Записывать клиентов" }));
+  await user.type(await screen.findByLabelText("Ваше имя"), "Анна");
   await user.type(
     await screen.findByLabelText("Электронная почта"),
     "owner@example.test",
@@ -165,7 +166,7 @@ test("expired session returns to login and clears stored credentials", async () 
   window.history.replaceState(null, "", "/#/bots");
   fetchMock.mockResolvedValue(json({ error: "сессия истекла" }, 401));
   render(<App />);
-  await screen.findByRole("heading", { name: "Вход или регистрация" });
+  await screen.findByRole("heading", { name: "Вход" });
   expect(sessionStorage.getItem("botconstructor-session-v2")).toBeNull();
   await waitFor(() =>
     expect(screen.getByText("Сессия истекла. Войдите снова.")).toBeVisible(),

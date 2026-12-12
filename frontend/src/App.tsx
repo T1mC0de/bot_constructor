@@ -6,7 +6,7 @@ import { BotList, Templates, BotHeading } from "./Bots.tsx";
 import BotEditor from "./BotEditor.tsx";
 import Connection from "./Connection.tsx";
 import Applications from "./Applications.tsx";
-import Statistics from "./Statistics.tsx";
+import Statistics, { AccountStatistics } from "./Statistics.tsx";
 import Account from "./Account.tsx";
 import { Failure, Loading } from "./ui.tsx";
 
@@ -120,7 +120,7 @@ export default function App() {
     if (goal) sessionStorage.setItem("botconstructor-goal", goal);
     else sessionStorage.removeItem("botconstructor-goal");
     navigate(
-      token && user ? "/templates" + (goal ? "/" + goal : "") : "/login",
+      token && user ? "/templates" + (goal ? "/" + goal : "") : "/register",
     );
   }
   function login(session: Session) {
@@ -147,8 +147,15 @@ export default function App() {
   const inBot = page === "bots" && Boolean(id);
   let screen;
   if (page === "landing") screen = <Landing begin={begin} />;
-  else if (!token || page === "login")
-    screen = <Login onLogin={login} message={message} />;
+  else if (!token || page === "login" || page === "register")
+    screen = (
+      <Login
+        key={page}
+        onLogin={login}
+        message={message}
+        register={page === "register"}
+      />
+    );
   else if (initializing)
     screen = (
       <main className="workspace-main">
@@ -179,7 +186,8 @@ export default function App() {
             Мои боты
           </button>
           {inBot && (
-            <>
+            <div className="bot-subnav" aria-label="Разделы выбранного бота">
+              <span className="nav-caption">Выбранный бот</span>
               {[
                 ["editor", "Редактор"],
                 ["connection", "Подключение"],
@@ -189,12 +197,18 @@ export default function App() {
                 <button
                   key={path}
                   aria-current={section === path ? "page" : undefined}
-                  onClick={() => navigate("/bots/" + id + "/" + path)}
+                  onClick={() =>
+                    navigate(
+                      path === "statistics"
+                        ? "/account/statistics/" + id
+                        : "/bots/" + id + "/" + path,
+                    )
+                  }
                 >
                   {label}
                 </button>
               ))}
-            </>
+            </div>
           )}
           <button
             aria-current={page === "account" ? "page" : undefined}
@@ -202,18 +216,47 @@ export default function App() {
           >
             Аккаунт
           </button>
+          {page === "account" && (
+            <div className="bot-subnav">
+              <button
+                aria-current={id === "statistics" ? "page" : undefined}
+                onClick={() => navigate("/account/statistics")}
+              >
+                Статистика
+              </button>
+            </div>
+          )}
         </nav>
         <main className="workspace-main" key={token + route}>
-          {inBot && <BotHeading api={api} id={id} />}
+          {inBot && section !== "editor" && <BotHeading api={api} id={id} />}
           {page === "bots" && !inBot && (
             <BotList api={api} navigate={navigate} userId={user!.id} />
           )}
           {page === "templates" && (
             <Templates api={api} navigate={navigate} goal={id || savedGoal()} />
           )}
-          {page === "account" && (
-            <Account api={api} onUser={setUser} onLogout={logout} />
-          )}
+          {page === "account" &&
+            (id === "statistics" ? (
+              <AccountStatistics
+                api={api}
+                selected={parts[2] || ""}
+                navigate={navigate}
+              />
+            ) : (
+              <>
+                <Account api={api} onUser={setUser} onLogout={logout} />
+                <section className="ui-card">
+                  <h2>Статистика ваших ботов</h2>
+                  <p>
+                    Диалоги, заявки и конверсия — по всем ботам или по
+                    выбранному.
+                  </p>
+                  <button onClick={() => navigate("/account/statistics")}>
+                    Посмотреть статистику
+                  </button>
+                </section>
+              </>
+            ))}
           {inBot && section === "editor" && (
             <BotEditor
               api={api}
@@ -253,6 +296,7 @@ export default function App() {
     <div className="product">
       <header className="product-header">
         <button className="wordmark" onClick={() => navigate("/")}>
+          <img src="/logo.svg" width="34" height="34" alt="" />
           Ботконструктор
         </button>
         <div className="action-row">

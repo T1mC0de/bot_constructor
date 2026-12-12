@@ -119,7 +119,7 @@ func (s *Server) bot(w http.ResponseWriter, r *http.Request, u User) error {
 		}
 	case "DELETE":
 		// Remove Telegram delivery first. A failed external call leaves local data retryable.
-		if b.TelegramID != 0 {
+		if b.TelegramID != 0 && s.config.TelegramTransport != "polling" {
 			var encrypted []byte
 			if err = s.db.QueryRowContext(r.Context(), "SELECT token FROM cabinet_bots WHERE id=$1 AND owner_id=$2", b.ID, u.ID).Scan(&encrypted); err != nil {
 				return err

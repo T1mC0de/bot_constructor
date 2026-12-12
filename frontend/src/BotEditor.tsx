@@ -1,3 +1,4 @@
+import { Input } from "./Input.tsx";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError } from "./api.ts";
@@ -104,7 +105,7 @@ function EditorForm({
       <form className="rename-form" onSubmit={(event) => void rename(event)}>
         <label className="field">
           Название бота
-          <input
+          <Input
             required
             maxLength={64}
             value={name}
@@ -117,7 +118,11 @@ function EditorForm({
         </button>
       </form>
       {error !== undefined && <Failure error={error} />}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {conflict && (
         <div className="form-error" role="alert">
           <p>

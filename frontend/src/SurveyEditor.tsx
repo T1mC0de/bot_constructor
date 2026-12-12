@@ -49,22 +49,36 @@ interface Errors {
   greeting: string[];
   questions: string[];
   text: Record<number, string[]>;
+  options: Record<number, string[]>;
 }
 
-const noErrors: Errors = { general: [], greeting: [], questions: [], text: {} };
+const noErrors: Errors = {
+  general: [],
+  greeting: [],
+  questions: [],
+  text: {},
+  options: {},
+};
 
-const QUESTION_FIELD = /^questions\[(\d+)\]\.(id|text)$/;
+const QUESTION_FIELD = /^questions\[(\d+)\]\.(id|text|options)$/;
 
 function groupErrors(list: FieldError[], questions: QuestionDraft[]): Errors {
-  const errs: Errors = { general: [], greeting: [], questions: [], text: {} };
+  const errs: Errors = {
+    general: [],
+    greeting: [],
+    questions: [],
+    text: {},
+    options: {},
+  };
   for (const { field, message } of list) {
     const m = field === undefined ? null : QUESTION_FIELD.exec(field);
     const q = m === null ? undefined : questions[Number(m[1])];
     if (field === "greeting" || field === "questions") {
       errs[field].push(message);
     } else if (m !== null && q !== undefined) {
-      if (m[2] === "text") {
-        errs.text[q.key] = [...(errs.text[q.key] ?? []), message];
+      if (m[2] === "text" || m[2] === "options") {
+        const field = m[2] as "text" | "options";
+        errs[field][q.key] = [...(errs[field][q.key] ?? []), message];
       } else {
         errs.general.push(
           `Не удалось сохранить вопрос №${Number(m[1]) + 1}. Удалите его и добавьте заново с тем же текстом.`,
@@ -298,9 +312,19 @@ export default function SurveyEditor({
                     rows={2}
                     placeholder="Каждая кнопка с новой строки"
                     aria-label="Кнопки ответа · необязательно"
+                    aria-invalid={Boolean(errors.options[q.key]?.length)}
+                    aria-describedby={
+                      errors.options[q.key]?.length
+                        ? `q${q.key}-options-errors`
+                        : undefined
+                    }
                     value={q.options?.join("\n") || ""}
                     onChange={(event) => {
                       onDirtyChange?.(true);
+                      setErrors((current) => ({
+                        ...current,
+                        options: { ...current.options, [q.key]: [] },
+                      }));
                       const options = event.target.value.split("\n");
                       setQuestions((current) =>
                         current.map((item) =>
@@ -317,6 +341,10 @@ export default function SurveyEditor({
                       );
                       setNotice(null);
                     }}
+                  />
+                  <FieldErrors
+                    id={`q${q.key}-options-errors`}
+                    messages={errors.options[q.key] || []}
                   />
                   <span className="hint">
                     До 10 кнопок, каждая до 100 символов. Клиент также может

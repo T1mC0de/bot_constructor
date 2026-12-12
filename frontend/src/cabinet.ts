@@ -69,10 +69,16 @@ const botPath = (id: string) => base + "/bots/" + encodeURIComponent(id);
 export function requestCode(email: string) {
   return request<Challenge>("POST", base + "/auth/challenges", { email });
 }
-export function verifyCode(challenge_id: string, code: string) {
+export function verifyCode(
+  challenge_id: string,
+  code: string,
+  intent?: "login" | "register",
+  name?: string,
+) {
   return request<Session>("POST", base + "/auth/sessions", {
     challenge_id,
     code,
+    ...(intent ? { intent, ...(intent === "register" ? { name } : {}) } : {}),
   });
 }
 export class CabinetAPI {
