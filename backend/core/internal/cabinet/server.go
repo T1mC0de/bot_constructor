@@ -26,6 +26,7 @@ import (
 )
 
 type Config struct {
+	TelegramTransport                                       string
 	ManagerToken, ManagerUsername, ManagerSecret, PublicURL string
 	EncryptionKey                                           []byte
 	SMTPAddress, SMTPUsername, SMTPPassword, SMTPFrom       string

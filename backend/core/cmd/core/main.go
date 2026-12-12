@@ -61,12 +61,14 @@ func run() error {
 	if err != nil {
 		return errors.New("TOKEN_ENCRYPTION_KEY must be base64")
 	}
-	v2 := cabinet.New(store.DB(), cabinet.Config{
-		ManagerToken: os.Getenv("TELEGRAM_MANAGER_TOKEN"), ManagerUsername: os.Getenv("TELEGRAM_MANAGER_USERNAME"),
+	service := cabinet.New(store.DB(), cabinet.Config{
+		TelegramTransport: os.Getenv("TELEGRAM_TRANSPORT"),
+		ManagerToken:      os.Getenv("TELEGRAM_MANAGER_TOKEN"), ManagerUsername: os.Getenv("TELEGRAM_MANAGER_USERNAME"),
 		ManagerSecret: os.Getenv("TELEGRAM_MANAGER_SECRET"), PublicURL: os.Getenv("PUBLIC_URL"), EncryptionKey: key,
 		SMTPAddress: os.Getenv("SMTP_ADDRESS"), SMTPUsername: os.Getenv("SMTP_USERNAME"),
 		SMTPPassword: os.Getenv("SMTP_PASSWORD"), SMTPFrom: os.Getenv("SMTP_FROM"),
-	}).Handler()
+	})
+	v2 := service.Handler()
 	legacy := api.NewHandler(store)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/v2/") {
@@ -92,6 +94,9 @@ func run() error {
 	// On Ctrl+C or SIGTERM stop accepting requests and let the current ones finish.
 	signalCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	pollingDone := make(chan struct{})
+	go func() { defer close(pollingDone); service.RunPolling(signalCtx) }()
+	defer func() { stop(); <-pollingDone }()
 	shutdownDone := make(chan error, 1)
 	go func() {
 		<-signalCtx.Done()

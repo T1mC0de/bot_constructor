@@ -23,7 +23,7 @@ var botUsername = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$`)
 func (s *Server) managerReady() bool {
 	c := s.config
 	parsed, err := url.Parse(c.PublicURL)
-	return c.ManagerToken != "" && c.ManagerUsername != "" && c.ManagerSecret != "" && len(c.EncryptionKey) == 32 && err == nil && parsed.Scheme == "https" && parsed.Host != ""
+	return c.ManagerToken != "" && c.ManagerUsername != "" && c.ManagerSecret != "" && len(c.EncryptionKey) == 32 && (c.TelegramTransport == "polling" || (err == nil && parsed.Scheme == "https" && parsed.Host != ""))
 }
 func (s *Server) telegramLink(w http.ResponseWriter, r *http.Request, u User) error {
 	if !s.managerReady() {
@@ -239,7 +239,12 @@ func (s *Server) managerUpdate(w http.ResponseWriter, r *http.Request, _ User) e
 			if err != nil {
 				return err
 			}
-			if err = s.telegram(r.Context(), token, "setWebhook", map[string]any{"url": strings.TrimRight(s.config.PublicURL, "/") + "/api/v2/telegram/bots/" + id + "/webhook", "secret_token": webhookSecret, "allowed_updates": []string{"message"}}, nil); err != nil {
+			if s.config.TelegramTransport == "polling" {
+				err = s.telegram(r.Context(), token, "deleteWebhook", map[string]any{"drop_pending_updates": false}, nil)
+			} else {
+				err = s.telegram(r.Context(), token, "setWebhook", map[string]any{"url": strings.TrimRight(s.config.PublicURL, "/") + "/api/v2/telegram/bots/" + id + "/webhook", "secret_token": webhookSecret, "allowed_updates": []string{"message"}}, nil)
+			}
+			if err != nil {
 				return err
 			}
 			if _, err = tx.ExecContext(r.Context(), `UPDATE cabinet_bots SET telegram_id=$2,username=$3,token=$4,status=CASE WHEN status='draft' THEN 'connected' ELSE status END WHERE id=$1`, id, managed.Bot.ID, managed.Bot.Username, encrypted); err != nil {

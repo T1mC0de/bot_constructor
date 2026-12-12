@@ -136,7 +136,16 @@ func TestOTPAttemptsAndRateLimit(t *testing.T) {
 	}
 }
 func TestManagerAndBuyerFlow(t *testing.T) {
+	for _, mode := range []string{"webhook", "polling"} {
+		t.Run(mode, func(t *testing.T) { managerAndBuyerFlow(t, mode) })
+	}
+}
+func managerAndBuyerFlow(t *testing.T, mode string) {
 	s := testServer(t)
+	if mode == "polling" {
+		s.config.TelegramTransport = "polling"
+		s.config.PublicURL = ""
+	}
 	token, userID := login(t, s, "owner@example.test")
 	link := payload(t, request(t, s, "POST", "/api/v2/me/telegram-link", token, ""), 201)
 	nonce := strings.Split(link["url"].(string), "start=link_")[1]

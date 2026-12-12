@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/core ./core/cmd/core \
  && CGO_ENABLED=0 go build -trimpath -o /out/bot ./bot/cmd/bot
 
 FROM alpine:3.23 AS runtime
-RUN adduser -D -H app
+RUN apk add --no-cache ca-certificates && adduser -D -H app
 USER app
 
 FROM runtime AS core
