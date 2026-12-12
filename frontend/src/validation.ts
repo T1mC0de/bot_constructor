@@ -60,7 +60,7 @@ export function validateSurvey(s: Survey): FieldError[] {
       new Set(options.map((option) => option.trim())).size !== options.length
     ) {
       add(
-        "questions",
+        `questions[${i}].options`,
         "Кнопки должны быть уникальными: до 10 вариантов, от 1 до 100 символов каждый.",
       );
     }

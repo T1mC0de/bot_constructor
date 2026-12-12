@@ -242,7 +242,11 @@ function OrderForm({
         ))}
       </dl>
       {order.answers.length === 0 && <p>В заявке нет ответов.</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       {error !== undefined && <Failure error={error} />}
     </article>
   );

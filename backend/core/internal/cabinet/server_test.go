@@ -267,3 +267,53 @@ func TestSurveyConcurrentEdits(t *testing.T) {
 		t.Fatalf("concurrent edit outcomes: %v", counts)
 	}
 }
+
+func TestExplicitRegistrationAndLogin(t *testing.T) {
+	s := testServer(t)
+	var code string
+	s.sendCode = func(_ context.Context, _ string, value string) error { code = value; return nil }
+	challenge := payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"new@example.test"}`), 202)
+	id := challenge["challenge_id"].(string)
+	verify := func(intent, name, value string) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(map[string]string{"challenge_id": id, "code": value, "intent": intent, "name": name})
+		return request(t, s, "POST", "/api/v2/auth/sessions", "", string(body))
+	}
+	payload(t, verify("register", " ", code), 400)
+	payload(t, verify("login", "", code), 404)
+	var count int
+	if err := s.db.QueryRow("SELECT count(*) FROM cabinet_users").Scan(&count); err != nil || count != 0 {
+		t.Fatal("login created an account", err)
+	}
+	session := payload(t, verify("register", " Анна ", code), 201)
+	if session["user"].(map[string]any)["name"] != "Анна" {
+		t.Fatal("name not stored")
+	}
+	payload(t, verify("register", "Анна", code), 401)
+	if _, err := s.db.Exec("DELETE FROM cabinet_challenges"); err != nil {
+		t.Fatal(err)
+	}
+	challenge = payload(t, request(t, s, "POST", "/api/v2/auth/challenges", "", `{"email":"new@example.test"}`), 202)
+	id = challenge["challenge_id"].(string)
+	payload(t, verify("register", "Другое имя", code), 409)
+	session = payload(t, verify("login", "", code), 201)
+	if session["user"].(map[string]any)["name"] != "Анна" {
+		t.Fatal("existing name changed")
+	}
+}
+
+func TestDeletePollingBotWithoutTelegramAccess(t *testing.T) {
+	s := testServer(t)
+	token, owner := login(t, s, "delete@example.test")
+	s.config.TelegramTransport = "polling"
+	bot := payload(t, request(t, s, "POST", "/api/v2/bots", token, `{"name":"Удаление","template_id":"orders"}`), 201)
+	id := bot["id"].(string)
+	if _, err := s.db.Exec("UPDATE cabinet_bots SET telegram_id=123,username='delete_bot',status='connected' WHERE id=$1 AND owner_id=$2", id, owner); err != nil {
+		t.Fatal(err)
+	}
+	s.http = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		t.Fatal("polling delete must not call Telegram")
+		return nil, nil
+	})}
+	payload(t, request(t, s, "DELETE", "/api/v2/bots/"+id, token, ""), 204)
+	payload(t, request(t, s, "GET", "/api/v2/bots/"+id, token, ""), 404)
+}

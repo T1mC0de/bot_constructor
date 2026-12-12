@@ -99,11 +99,9 @@ test("connection waits for Telegram confirmation before publication and supports
       name: "Подтвердить создание в Telegram ↗",
     }),
   ).toHaveAttribute("href", "https://t.me/newbot/manager/flowers_bot");
+  expect(screen.queryByRole("button", { name: "Проверить подключение" })).not.toBeInTheDocument();
   await user.click(
-    screen.getByRole("button", { name: "Проверить подключение" }),
-  );
-  await user.click(
-    await screen.findByRole("button", { name: "Запустить бота" }),
+    await screen.findByRole("button", { name: "Запустить бота" }, { timeout: 5000 }),
   );
   expect(await screen.findByLabelText("Ссылка на бота")).toHaveValue(
     "https://t.me/flowers_bot",
@@ -111,7 +109,7 @@ test("connection waits for Telegram confirmation before publication and supports
   await user.click(screen.getByRole("button", { name: "Поставить на паузу" }));
   await screen.findByRole("button", { name: "Запустить бота" });
   expect(screen.queryByLabelText("Ссылка на бота")).not.toBeInTheDocument();
-});
+}, 10000);
 
 test("order status is committed only after success and retains last saved status on failure", async () => {
   const order = {

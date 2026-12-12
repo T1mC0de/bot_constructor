@@ -1,9 +1,9 @@
+import { Input } from "./Input.tsx";
 import { useCallback, useEffect, useState } from "react";
 import { CabinetAPI } from "./cabinet.ts";
 import type { TelegramLink, User } from "./cabinet.ts";
 import { Failure, Loading } from "./ui.tsx";
 import { useLoad } from "./useLoad.ts";
-import { formatReceivedAt as formatDate } from "./format.ts";
 
 export function TelegramBinding({
   api,
@@ -17,22 +17,21 @@ export function TelegramBinding({
   const [link, setLink] = useState<TelegramLink>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [now, setNow] = useState(() => Date.now());
-  const expired = link && Date.parse(link.expires_at) <= now;
   useEffect(() => {
-    if (!link || user.telegram_id || Date.parse(link.expires_at) <= Date.now())
-      return;
+    if (!link || user.telegram_id) return;
     let cancelled = false;
     let timer: number;
     async function poll() {
-      setNow(Date.now());
-      if (!link || Date.parse(link.expires_at) <= Date.now()) return;
       try {
         const profile = await api.profile();
-        if (!cancelled) {
-          onLinked(profile);
-          setError(undefined);
+        if (cancelled) return;
+        onLinked(profile);
+        if (profile.telegram_id) return;
+        if (link && Date.parse(link.expires_at) <= Date.now()) {
+          const next = await api.telegramLink();
+          if (!cancelled) setLink(next);
         }
+        if (!cancelled) setError(undefined);
       } catch (failure) {
         if (!cancelled) setError(failure);
       }
@@ -49,18 +48,6 @@ export function TelegramBinding({
     setError(undefined);
     try {
       setLink(await api.telegramLink());
-      setNow(Date.now());
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function check() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      onLinked(await api.profile());
     } catch (failure) {
       setError(failure);
     } finally {
@@ -78,36 +65,24 @@ export function TelegramBinding({
             Откройте нашего менеджера и нажмите Start, чтобы подтвердить свой
             Telegram-аккаунт.
           </p>
-          <button disabled={busy} onClick={() => void connect()}>
-            {busy
-              ? "Подождите…"
-              : link
-                ? "Получить новую ссылку"
-                : "Подтвердить Telegram"}
-          </button>
-          {link && !expired && (
-            <>
-              <a
-                className="button-link primary-link"
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Открыть менеджера в Telegram ↗
-              </a>
-              <p className="hint">
-                Ссылка действует до {formatDate(link.expires_at)}. Подтверждение
-                проверяется автоматически.
-              </p>
-            </>
-          )}
-          {expired && (
-            <p role="status">Срок действия ссылки истёк. Получите новую.</p>
+          {link ? (
+            <a
+              className="button-link primary-link"
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Открыть менеджера в Telegram ↗
+            </a>
+          ) : (
+            <button disabled={busy} onClick={() => void connect()}>
+              {busy ? "Подождите…" : "Подтвердить Telegram"}
+            </button>
           )}
           {link && (
-            <button disabled={busy} onClick={() => void check()}>
-              Я нажал Start · проверить
-            </button>
+            <p className="hint">
+              После нажатия Start подтверждение появится здесь автоматически.
+            </p>
           )}
         </>
       )}
@@ -198,7 +173,7 @@ function AccountForm({
         <fieldset disabled={busy}>
           <label className="field">
             Имя
-            <input
+            <Input
               value={name}
               maxLength={100}
               onChange={(event) => setName(event.target.value)}
@@ -207,7 +182,7 @@ function AccountForm({
           </label>
           <label className="field">
             Электронная почта
-            <input value={user.email} type="email" readOnly />
+            <Input value={user.email} type="email" readOnly />
           </label>
           <div className="action-row">
             <button type="submit" className="primary">
@@ -218,7 +193,11 @@ function AccountForm({
             </button>
           </div>
         </fieldset>
-        {notice && <p role="status">{notice}</p>}
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
         {error !== undefined && <Failure error={error} />}
       </form>
       <TelegramBinding api={api} user={user} onLinked={linked} />

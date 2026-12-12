@@ -2,15 +2,20 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { requestCode, verifyCode } from "./cabinet.ts";
 import type { Challenge, Session } from "./cabinet.ts";
+import { Input } from "./Input.tsx";
 import { Failure } from "./ui.tsx";
 
 export default function Login({
   onLogin,
   message,
+  register = false,
 }: {
   onLogin: (session: Session) => void;
   message: string;
+  register?: boolean;
 }) {
+  const [registering, setRegistering] = useState(register);
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [challenge, setChallenge] = useState<Challenge>();
@@ -44,7 +49,14 @@ export default function Login({
     setBusy(true);
     setError(undefined);
     try {
-      onLogin(await verifyCode(challenge.challenge_id, code));
+      onLogin(
+        await verifyCode(
+          challenge.challenge_id,
+          code,
+          registering ? "register" : "login",
+          name.trim(),
+        ),
+      );
     } catch (failure) {
       setError(failure);
     } finally {
@@ -56,19 +68,35 @@ export default function Login({
   return (
     <main className="login-page">
       <section className="ui-card login-card">
-        <h1>{challenge ? "Проверьте почту" : "Вход или регистрация"}</h1>
+        <h1>
+          {challenge ? "Проверьте почту" : registering ? "Регистрация" : "Вход"}
+        </h1>
         <p>
           {challenge
             ? "Отправили код на " + email + ". Введите его, чтобы продолжить."
-            : "Войдите по электронной почте, чтобы сохранить бота и получать заявки."}
+            : registering
+              ? "Укажите имя и почту, чтобы создать аккаунт и сохранить своего бота."
+              : "Войдите по электронной почте, чтобы управлять ботами и заявками."}
         </p>
         {message && <p role="status">{message}</p>}
         <form onSubmit={(event) => void submit(event)} className="screen-form">
           <fieldset disabled={busy}>
+            {registering && (
+              <label className="field">
+                Ваше имя
+                <Input
+                  required
+                  maxLength={100}
+                  autoComplete="name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </label>
+            )}
             {challenge ? (
               <label className="field">
                 Код из письма
-                <input
+                <Input
                   autoComplete="one-time-code"
                   inputMode="numeric"
                   pattern="[0-9]{6}"
@@ -81,8 +109,9 @@ export default function Login({
             ) : (
               <label className="field">
                 Электронная почта
-                <input
+                <Input
                   type="email"
+                  maxLength={254}
                   autoComplete="email"
                   required
                   value={email}
@@ -131,6 +160,19 @@ export default function Login({
           </div>
         )}
         {error !== undefined && <Failure error={error} />}
+        <p>
+          {registering ? "Уже есть аккаунт?" : "Ещё нет аккаунта?"}{" "}
+          <button
+            className="text-button"
+            disabled={busy}
+            onClick={() => {
+              setRegistering(!registering);
+              setError(undefined);
+            }}
+          >
+            {registering ? "Войти" : "Зарегистрироваться"}
+          </button>
+        </p>
       </section>
     </main>
   );

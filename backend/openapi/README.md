@@ -61,3 +61,14 @@ Telegram показывает при подтверждении. Клиент о
 - [ManagedBotUpdated](https://core.telegram.org/bots/api#managedbotupdated)
 - [Получение токена](https://core.telegram.org/bots/api#getmanagedbottoken)
 - [Защита webhook](https://core.telegram.org/bots/api#setwebhook)
+
+### Раздельные вход и регистрация
+
+`POST /api/v2/auth/sessions` принимает необязательные `intent` и `name`:
+
+- `intent: "register"` — имя обязательно (1–100 символов после удаления крайних пробелов); существующая почта даёт 409.
+- `intent: "login"` — нужен существующий аккаунт; незарегистрированная почта даёт 404.
+- Результат проверки существования аккаунта доступен только после правильного кода. При 404/409 код остаётся пригодным для переключения режима до своего срока действия.
+- Без `intent` сохраняется совместимость прежнего автоматического входа/регистрации.
+
+См. `VerifyInput` и `authVerifyCode` в [OpenAPI](seller-v2.json).

@@ -248,7 +248,7 @@
           "Auth"
         ],
         "summary": "Verify code",
-        "description": "Single-use challenge. New account created after verification. Bearer session valid 7 days.",
+        "description": "Single-use challenge. intent=login requires an existing account (404 otherwise); intent=register requires name and a new email (409 if already registered). Existence checked only after verifying the code. A valid challenge remains usable after intent conflict; switch intent without requesting another code. Omit intent for legacy automatic sign-in/sign-up. Bearer session valid 7 days.",
         "responses": {
           "201": {
             "description": "Verify code",
@@ -2826,6 +2826,20 @@
           "code": {
             "type": "string",
             "pattern": "^[0-9]{6}$"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "login",
+              "register"
+            ],
+            "description": "login: existing account only; register: new account with required name. Omit for legacy automatic sign-in/sign-up."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Required when intent=register. Trimmed display name."
           }
         },
         "required": [

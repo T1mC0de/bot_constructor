@@ -225,9 +225,18 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request, _ User) error {
 	var in struct {
 		ChallengeID string `json:"challenge_id"`
 		Code        string `json:"code"`
+		Intent      string `json:"intent"`
+		Name        string `json:"name"`
 	}
 	if err := decode(w, r, &in); err != nil {
 		return err
+	}
+	if in.Intent != "" && in.Intent != "login" && in.Intent != "register" {
+		return bad("выберите вход или регистрацию")
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if len([]rune(in.Name)) > 100 || (in.Intent == "register" && in.Name == "") {
+		return bad("введите имя от 1 до 100 символов")
 	}
 	tx, err := s.db.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -256,8 +265,22 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request, _ User) error {
 		}
 		return failure{401, "код недействителен"}
 	}
+	// Serialize registration for this verified email without exposing account existence before verification.
+	if _, err = tx.ExecContext(r.Context(), "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", email); err != nil {
+		return err
+	}
+	var exists bool
+	if err = tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM cabinet_users WHERE email=$1)", email).Scan(&exists); err != nil {
+		return err
+	}
+	if in.Intent == "login" && !exists {
+		return failure{404, "аккаунт не найден. Выберите регистрацию и укажите имя"}
+	}
+	if in.Intent == "register" && exists {
+		return conflict("аккаунт уже существует. Выберите вход")
+	}
 	var u User
-	err = tx.QueryRowContext(r.Context(), `INSERT INTO cabinet_users(id,email) VALUES($1,$2) ON CONFLICT(email) DO UPDATE SET email=EXCLUDED.email RETURNING id,email,name,COALESCE(telegram_id,0)`, secret(), email).Scan(&u.ID, &u.Email, &u.Name, &u.TelegramID)
+	err = tx.QueryRowContext(r.Context(), `INSERT INTO cabinet_users(id,email,name) VALUES($1,$2,$3) ON CONFLICT(email) DO UPDATE SET email=EXCLUDED.email RETURNING id,email,name,COALESCE(telegram_id,0)`, secret(), email, in.Name).Scan(&u.ID, &u.Email, &u.Name, &u.TelegramID)
 	if err != nil {
 		return err
 	}

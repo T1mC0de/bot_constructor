@@ -5,7 +5,10 @@ import type { Bot, Connection as BotConnection, User } from "./cabinet.ts";
 import { TelegramBinding } from "./Account.tsx";
 import { Failure, Loading } from "./ui.tsx";
 import { useLoad } from "./useLoad.ts";
-import { formatReceivedAt as formatDate } from "./format.ts";
+import { QRCodeSVG } from "qrcode.react";
+import { Modal } from "./Modal.tsx";
+import { Input } from "./Input.tsx";
+import { usernameError } from "./username.ts";
 
 export default function Connection({
   api,
@@ -41,35 +44,31 @@ function ConnectionForm({
   const [bot, setBot] = useState(initial.bot);
   const [user, setUser] = useState(initial.user);
   const [connection, setConnection] = useState(initial.connection);
-  const [username, setUsername] = useState(initial.bot.username || "");
+  const [username, setUsername] = useState(
+    initial.bot.username || pendingUsername(initial.connection),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [now, setNow] = useState(() => Date.now());
-  const expired =
-    connection?.status === "pending" &&
-    Date.parse(connection.expires_at) <= now;
   useEffect(() => {
-    if (
-      connection?.status !== "pending" ||
-      Date.parse(connection.expires_at) <= Date.now()
-    )
-      return;
+    if (connection?.status !== "pending") return;
     let cancelled = false;
     let timer: number;
     async function poll() {
-      setNow(Date.now());
-      if (!connection || Date.parse(connection.expires_at) <= Date.now())
-        return;
       try {
-        const [next, latest] = await Promise.all([
-          api.connection(bot.id),
-          api.bot(bot.id),
-        ]);
-        if (!cancelled) {
-          setConnection(next);
-          setBot(latest);
-          setError(undefined);
-        }
+        const next = await api.connection(bot.id);
+        if (cancelled) return;
+        const latest = await api.bot(bot.id);
+        if (cancelled) return;
+        setBot(latest);
+        if (latest.telegram_id) return;
+        if (
+          next.status === "pending" &&
+          Date.parse(next.expires_at) <= Date.now()
+        ) {
+          const renewed = await api.connect(bot.id, pendingUsername(next));
+          if (!cancelled) setConnection(renewed);
+        } else setConnection(next);
+        if (!cancelled) setError(undefined);
       } catch (failure) {
         if (!cancelled) setError(failure);
       }
@@ -88,7 +87,6 @@ function ConnectionForm({
       setConnection(
         await api.connect(bot.id, username.trim().replace(/^@/, "")),
       );
-      setNow(Date.now());
     } catch (failure) {
       setError(failure);
     } finally {
@@ -106,25 +104,11 @@ function ConnectionForm({
       setBusy(false);
     }
   }
-  async function refresh() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      setConnection(await api.connection(bot.id));
-      setBot(await api.bot(bot.id));
-      setNow(Date.now());
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
   const connected = bot.telegram_id > 0;
   return (
     <>
       <h1>{bot.status === "active" ? "Бот запущен" : "Подключить Telegram"}</h1>
       <p>
-        {bot.name} ·{" "}
         <span className="status-pill">{botStatuses[bot.status]}</span>
       </p>
       {!connected && (
@@ -146,7 +130,8 @@ function ConnectionForm({
               <fieldset disabled={busy || !user.telegram_id}>
                 <label className="field">
                   Никнейм нового бота
-                  <input
+                  <Input
+                    validate={usernameError}
                     value={username}
                     required
                     minLength={5}
@@ -160,41 +145,31 @@ function ConnectionForm({
                   Латинские буквы, цифры и подчёркивания, от 5 до 32 символов,
                   окончание bot. Доступность проверит Telegram.
                 </p>
-                <button
-                  className="primary"
-                  type="submit"
-                  disabled={connection?.status === "pending" && !expired}
-                >
-                  {busy
-                    ? "Подождите…"
-                    : expired
-                      ? "Получить новую ссылку создания"
-                      : "Создать через менеджера"}
-                </button>
+                {(connection?.status !== "pending" ||
+                  username !== pendingUsername(connection)) && (
+                  <button className="primary" type="submit">
+                    {busy ? "Подождите…" : "Создать через менеджера"}
+                  </button>
+                )}
               </fieldset>
             </form>
-            {connection?.status === "pending" && !expired && (
-              <>
-                <a
-                  className="button-link primary-link"
-                  href={connection.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Подтвердить создание в Telegram ↗
-                </a>
-                <p role="status">
-                  Ожидаем подтверждение. Ссылка действует до{" "}
-                  {formatDate(connection.expires_at)}.
-                </p>
-                <button disabled={busy} onClick={() => void refresh()}>
-                  Проверить подключение
-                </button>
-              </>
-            )}
-            {expired && (
-              <p role="status">Срок ожидания истёк. Получите новую ссылку.</p>
-            )}
+            {connection?.status === "pending" &&
+              username === pendingUsername(connection) && (
+                <>
+                  <a
+                    className="button-link primary-link"
+                    href={connection.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Подтвердить создание в Telegram ↗
+                  </a>
+                  <p className="hint" role="status">
+                    Подтвердите создание в Telegram. Подключение появится здесь
+                    автоматически.
+                  </p>
+                </>
+              )}
           </section>
         </>
       )}
@@ -228,6 +203,7 @@ function ConnectionForm({
 }
 function Share({ api, id }: { api: CabinetAPI; id: string }) {
   const load = useLoad(useCallback(() => api.share(id), [api, id]));
+  const [qr, setQr] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   async function copy() {
@@ -258,16 +234,58 @@ function Share({ api, id }: { api: CabinetAPI; id: string }) {
           </label>
           <div className="action-row">
             <button onClick={() => void copy()}>Скопировать ссылку</button>
-            <a href={load.data.url} target="_blank" rel="noopener noreferrer">
-              Открыть бота ↗
-            </a>
+            <button aria-label="Показать QR-код" onClick={() => setQr(true)}>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3v3h-6zM12 3v6m-9 3h9v9m3-9h6" />
+              </svg>
+              QR-код
+            </button>
           </div>
         </>
       )}
-      {copied && <p role="status">Ссылка скопирована</p>}
+      {copied && (
+        <p className="notice" role="status">
+          Ссылка скопирована
+        </p>
+      )}
+      {qr && load.data && (
+        <Modal title="qr-title" onClose={() => setQr(false)}>
+          <h2 id="qr-title">QR-код вашего бота</h2>
+          <p>Покупатель сможет открыть бота, наведя камеру телефона.</p>
+          <div className="qr-code">
+            <QRCodeSVG
+              value={load.data.url}
+              size={256}
+              marginSize={4}
+              title="Ссылка на бота"
+            />
+          </div>
+          <p className="hint">{load.data.url}</p>
+          <button onClick={() => setQr(false)}>Закрыть</button>
+        </Modal>
+      )}
       {copyError && (
         <p role="status">Выделите ссылку в поле и скопируйте вручную.</p>
       )}
     </section>
   );
+}
+
+function pendingUsername(connection?: BotConnection) {
+  if (!connection?.url) return "";
+  try {
+    return decodeURIComponent(
+      new URL(connection.url).pathname.split("/").pop() || "",
+    );
+  } catch {
+    return "";
+  }
 }
