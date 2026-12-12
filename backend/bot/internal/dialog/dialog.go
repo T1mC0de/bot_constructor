@@ -133,3 +133,12 @@ func trimAnswer(s string) string {
 		return unicode.IsSpace(r)
 	})
 }
+
+// Options returns reply choices for the currently pending question.
+func (d *Dialog) Options(ctx context.Context, chatID int64) []string {
+	current, ok, err := d.sessions.Get(ctx, chatID)
+	if err != nil || !ok || len(current.Answers) >= len(current.Survey.Questions) {
+		return nil
+	}
+	return current.Survey.Questions[len(current.Answers)].Options
+}

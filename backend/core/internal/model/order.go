@@ -10,7 +10,14 @@ type Order struct {
 	TelegramUserID int64     `json:"tg_user_id"`
 	Username       string    `json:"username"` // without "@"; may be empty
 	Answers        []Answer  `json:"answers"`
+	Status         string    `json:"status"`
 }
+
+const (
+	OrderStatusNew        = "new"
+	OrderStatusInProgress = "in_progress"
+	OrderStatusDone       = "done"
+)
 
 type Answer struct {
 	QuestionID   string `json:"question_id"`

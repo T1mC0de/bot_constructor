@@ -148,3 +148,24 @@ func TestCreateOrderBadJSON(t *testing.T) {
 		t.Errorf("status = %d, want 400", rec.Code)
 	}
 }
+
+func TestOrderStatusPersists(t *testing.T) {
+	a := newTestAPI(t)
+	a.request("POST", "/api/v1/orders", `{"tg_user_id":7,"username":"anna","answers":[]}`)
+	for _, status := range []string{"in_progress", "done", "new"} {
+		response := a.request("PATCH", "/api/v1/orders/1", `{"status":"`+status+`"}`)
+		if response.Code != http.StatusNoContent {
+			t.Fatalf("PATCH status: %d %s", response.Code, response.Body)
+		}
+		orders := decode[[]model.Order](t, a.request("GET", "/api/v1/orders", ""))
+		if orders[0].Status != status {
+			t.Fatalf("status = %q", orders[0].Status)
+		}
+	}
+	if response := a.request("PATCH", "/api/v1/orders/1", `{"status":"unknown"}`); response.Code != http.StatusBadRequest {
+		t.Fatal("unknown status accepted")
+	}
+	if response := a.request("PATCH", "/api/v1/orders/999", `{"status":"done"}`); response.Code != http.StatusNotFound {
+		t.Fatal("missing order accepted")
+	}
+}

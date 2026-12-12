@@ -76,6 +76,22 @@ func (s *Store) ListOrders(_ context.Context) ([]model.Order, error) {
 	return s.readOrders()
 }
 
+func (s *Store) UpdateOrderStatus(_ context.Context, id int64, status string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	orders, err := s.readOrders()
+	if err != nil {
+		return err
+	}
+	for i := range orders {
+		if orders[i].ID == id {
+			orders[i].Status = status
+			return writeJSON(s.ordersPath, orders)
+		}
+	}
+	return storage.ErrOrderNotFound
+}
+
 func (s *Store) readOrders() ([]model.Order, error) {
 	orders := []model.Order{}
 	data, err := os.ReadFile(s.ordersPath)

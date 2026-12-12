@@ -26,8 +26,9 @@ type Survey struct {
 }
 
 type Question struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID      string   `json:"id"`
+	Text    string   `json:"text"`
+	Options []string `json:"options,omitempty"`
 }
 
 // FieldError is one problem in a survey. Field is empty when the problem is not
@@ -49,6 +50,9 @@ func ParseSurvey(data []byte) (Survey, []FieldError) {
 	s.Greeting = strings.TrimSpace(s.Greeting)
 	for i := range s.Questions {
 		s.Questions[i].Text = strings.TrimSpace(s.Questions[i].Text)
+		for j := range s.Questions[i].Options {
+			s.Questions[i].Options[j] = strings.TrimSpace(s.Questions[i].Options[j])
+		}
 	}
 	errs := s.Validate()
 
@@ -95,6 +99,17 @@ func (s Survey) Validate() []FieldError {
 			add(fmt.Sprintf("questions[%d].id", i), "id %q уже есть в анкете", q.ID)
 		}
 		seen[q.ID] = true
+		if len(q.Options) > 10 {
+			add(fmt.Sprintf("questions[%d].options", i), "не больше 10 кнопок")
+		}
+		options := map[string]bool{}
+		for _, option := range q.Options {
+			option = strings.TrimSpace(option)
+			if option == "" || utf8.RuneCountInString(option) > 100 || options[option] {
+				add(fmt.Sprintf("questions[%d].options", i), "кнопки должны быть уникальными, от 1 до 100 символов")
+			}
+			options[option] = true
+		}
 
 		switch n := utf8.RuneCountInString(strings.TrimSpace(q.Text)); {
 		case n == 0:
