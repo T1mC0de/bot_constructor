@@ -32,6 +32,7 @@ services:
       context: ./backend
       target: core
     environment:
+      CABINET_URL: ${CABINET_URL:-}
       HTTP_ADDR: 0.0.0.0:8080
       DATABASE_URL: *store-url
     depends_on:

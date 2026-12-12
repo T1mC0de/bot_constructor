@@ -84,6 +84,9 @@ export default function App() {
   useEffect(() => {
     const expired = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== token) return;
+      const requested = window.location.hash.slice(1);
+      if (/^\/(bots|account)(\/|$)/.test(requested))
+        sessionStorage.setItem("botconstructor-return-to", requested);
       rememberToken("");
       setToken("");
       setUser(undefined);
@@ -117,6 +120,7 @@ export default function App() {
     };
   }, [api, token, attempt]);
   function begin(goal = "") {
+    sessionStorage.removeItem("botconstructor-return-to");
     if (goal) sessionStorage.setItem("botconstructor-goal", goal);
     else sessionStorage.removeItem("botconstructor-goal");
     navigate(
@@ -131,7 +135,11 @@ export default function App() {
     setUser(session.user);
     setMessage("");
     const goal = savedGoal();
-    navigate(goal ? "/templates/" + goal : "/bots");
+    const requested = /^\/(bots|account)(\/|$)/.test(route)
+      ? route
+      : sessionStorage.getItem("botconstructor-return-to") || "";
+    sessionStorage.removeItem("botconstructor-return-to");
+    navigate(requested || (goal ? "/templates/" + goal : "/bots"));
   }
   async function logout() {
     await api.logout();
@@ -189,7 +197,7 @@ export default function App() {
             <div className="bot-subnav" aria-label="Разделы выбранного бота">
               {[
                 ["editor", "Редактор"],
-                ["connection", "Подключение"],
+                ["connection", "Настройки"],
                 ["orders", "Заявки"],
                 ["statistics", "Статистика"],
               ].map(([path, label]) => (

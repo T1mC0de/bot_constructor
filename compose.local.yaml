@@ -33,6 +33,7 @@ services:
       context: ./backend
       target: core
     environment:
+      CABINET_URL: ${CABINET_URL:-}
       HTTP_ADDR: 0.0.0.0:8080
       DATABASE_URL: "postgres://bot:${POSTGRES_PASSWORD}@db:5432/bot_constructor?sslmode=disable"
       SMTP_ADDRESS: mailpit:1025

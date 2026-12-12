@@ -16,5 +16,8 @@ address=$(docker port "$container" 5432/tcp)
 cd "$root/backend"
 POSTGRES_STORE_TEST_DSN="postgres://bot_test:local-test-only@$address/cabinet_test?sslmode=disable"  go test -count=1 -race -v ./core/internal/cabinet
 # Verify reversible schema changes without touching the old v1 tables.
+docker exec -i "$container" psql -X -U bot_test -d cabinet_test -v ON_ERROR_STOP=1 -1 < core/migrations/000004_order_notifications.down.sql
 docker exec -i "$container" psql -X -U bot_test -d cabinet_test -v ON_ERROR_STOP=1 -1  < core/migrations/000003_cabinet.down.sql
 docker exec -i "$container" psql -X -U bot_test -d cabinet_test -v ON_ERROR_STOP=1 -1  < core/migrations/000003_cabinet.up.sql
+
+docker exec -i "$container" psql -X -U bot_test -d cabinet_test -v ON_ERROR_STOP=1 -1 < core/migrations/000004_order_notifications.up.sql

@@ -359,7 +359,11 @@ func (s *Server) buyerUpdate(w http.ResponseWriter, r *http.Request, _ User) err
 				}
 				answerJSON, _ = json.Marshal(answers)
 				if len(answers) == len(survey.Questions) {
-					if _, err = tx.ExecContext(r.Context(), "INSERT INTO cabinet_orders(id,bot_id,tg_user_id,username,answers) VALUES($1,$2,$3,$4,$5)", secret(), id, message.From.ID, message.From.Username, string(answerJSON)); err != nil {
+					orderID := secret()
+					if _, err = tx.ExecContext(r.Context(), "INSERT INTO cabinet_orders(id,bot_id,tg_user_id,username,answers) VALUES($1,$2,$3,$4,$5)", orderID, id, message.From.ID, message.From.Username, string(answerJSON)); err != nil {
+						return err
+					}
+					if err = queueOrderNotification(r.Context(), tx, id, orderID, message.From, answers); err != nil {
 						return err
 					}
 					if _, err = tx.ExecContext(r.Context(), "DELETE FROM cabinet_dialogs WHERE bot_id=$1 AND chat_id=$2", id, message.Chat.ID); err != nil {

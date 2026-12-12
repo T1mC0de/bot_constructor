@@ -171,7 +171,11 @@ func managerAndBuyerFlow(t *testing.T, mode string) {
 	}
 	bot := payload(t, request(t, s, "POST", "/api/v2/bots", token, `{"name":"Flowers"}`), 201)
 	id := bot["id"].(string)
+	if bot["notify_new_orders"] != false {
+		t.Fatal("notifications must default off")
+	}
 	prefix := "/api/v2/bots/" + id
+	payload(t, request(t, s, "PATCH", prefix, token, `{"notify_new_orders":true}`), 200)
 	payload(t, request(t, s, "POST", prefix+"/connection", token, `{"username":"flowers_demo_bot"}`), 201)
 	managed := `{"update_id":2,"managed_bot":{"user":{"id":123},"bot":{"id":456,"is_bot":true,"username":"edited_demo_bot"}}}`
 	payload(t, request(t, s, "POST", managerPath, "", managed, "X-Telegram-Bot-Api-Secret-Token", "manager-secret"), 200)
@@ -199,6 +203,35 @@ func managerAndBuyerFlow(t *testing.T, mode string) {
 	var count int
 	if err := s.db.QueryRow("SELECT count(*) FROM cabinet_orders WHERE bot_id=$1", id).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("duplicate orders %d %v", count, err)
+	}
+	if err := s.db.QueryRow("SELECT count(*) FROM cabinet_notification_outbox").Scan(&count); err != nil || count != 1 {
+		t.Fatal("duplicate or missing notification", count, err)
+	}
+	s.config.CabinetURL = "https://cabinet.example.test"
+	s.http = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if body["chat_id"] != float64(123) || !strings.Contains(r.URL.Path, "manager-token/sendMessage") {
+			t.Fatal("wrong notification recipient")
+		}
+		text := body["text"].(string)
+		for _, answer := range []string{"Розы", "Завтра", "@buyer", "Flowers"} {
+			if !strings.Contains(text, answer) {
+				t.Fatal("missing answer", answer)
+			}
+		}
+		if body["reply_markup"] == nil {
+			t.Fatal("missing cabinet link")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true,"result":true}`)), Header: make(http.Header)}, nil
+	})}
+	if delivered, err := s.deliverNotification(context.Background()); err != nil || !delivered {
+		t.Fatal(delivered, err)
+	}
+	if delivered, err := s.deliverNotification(context.Background()); err != nil || delivered {
+		t.Fatal("notification repeated", err)
 	}
 	stats := payload(t, request(t, s, "GET", prefix+"/statistics?days=30", token, ""), 200)
 	if stats["started"] != float64(1) || stats["answered"] != float64(1) || stats["submitted"] != float64(1) || stats["conversion"] != float64(1) {

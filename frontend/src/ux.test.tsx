@@ -346,3 +346,59 @@ test("failed deletion preserves the bot and shows the server error in its confir
   await user.click(screen.getByRole("button", { name: "Отмена" }));
   expect(screen.getByRole("heading", { name: /Цветы/ })).toBeInTheDocument();
 });
+
+test("notification switch saves per bot and keeps the saved state if the server fails", async () => {
+  let current = { ...bot, notify_new_orders: false };
+  let fail = false;
+  const fetcher = vi.fn(async (path: unknown, init?: RequestInit) => {
+    const url = String(path);
+    if (url.endsWith("/me")) return json({ ...profile, telegram_id: 123 });
+    if (url.endsWith("/connection"))
+      return json({ error: "Нет подключения" }, 404);
+    if (init?.method === "PATCH") {
+      if (fail) return json({ error: "Попробуйте позже" }, 503);
+      expect(JSON.parse(init.body as string)).toEqual({
+        notify_new_orders: true,
+      });
+      current = { ...current, notify_new_orders: true };
+    }
+    return json(current);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const user = userEvent.setup();
+  const first = render(<Connection api={api} id="one" />);
+  await user.click(
+    await screen.findByRole("switch", {
+      name: "Получать уведомления о новых заявках",
+    }),
+  );
+  await screen.findByText("Уведомления включены");
+  expect(screen.getByRole("switch")).toBeChecked();
+  first.unmount();
+  render(<Connection api={api} id="one" />);
+  expect(await screen.findByRole("switch")).toBeChecked();
+  fail = true;
+  await user.click(screen.getByRole("switch"));
+  await screen.findByText("Попробуйте позже");
+  expect(screen.getByRole("switch")).toBeChecked();
+});
+
+test("notification switch explains the Telegram confirmation requirement", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: unknown) =>
+      String(path).endsWith("/me")
+        ? json(profile)
+        : String(path).endsWith("/connection")
+          ? json({ error: "Нет подключения" }, 404)
+          : json({ ...bot, notify_new_orders: false }),
+    ),
+  );
+  render(<Connection api={api} id="one" />);
+  expect(await screen.findByRole("switch")).toBeDisabled();
+  expect(
+    screen.getByText(
+      "Подтвердите свой Telegram выше, чтобы включить уведомления.",
+    ),
+  ).toBeInTheDocument();
+});
