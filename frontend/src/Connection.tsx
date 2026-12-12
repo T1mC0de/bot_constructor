@@ -268,7 +268,6 @@ function Share({ api, id }: { api: CabinetAPI; id: string }) {
               title="Ссылка на бота"
             />
           </div>
-          <p className="hint">{load.data.url}</p>
           <button onClick={() => setQr(false)}>Закрыть</button>
         </Modal>
       )}

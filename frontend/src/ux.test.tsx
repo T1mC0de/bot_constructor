@@ -147,6 +147,12 @@ test("registration sends the chosen name with a distinct intent", async () => {
   await user.click(screen.getByRole("button", { name: "Получить код" }));
   await user.type(await screen.findByLabelText("Код из письма"), "123456");
   await user.click(screen.getByRole("button", { name: "Подтвердить и войти" }));
+  const challengeCall = fetcher.mock.calls.find(([path]) =>
+    String(path).endsWith("challenges"),
+  );
+  expect(JSON.parse(challengeCall![1]!.body as string)).toMatchObject({
+    name: "Анна",
+  });
   const call = fetcher.mock.calls.find(([path]) =>
     String(path).endsWith("sessions"),
   );

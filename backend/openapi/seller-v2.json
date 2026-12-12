@@ -2790,6 +2790,11 @@
           "email": {
             "type": "string",
             "format": "email"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Optional name for the greeting in the registration email. Existing accounts use their saved profile name. Does not update the profile."
           }
         },
         "required": [

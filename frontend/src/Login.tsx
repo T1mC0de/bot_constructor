@@ -31,7 +31,7 @@ export default function Login({
     setBusy(true);
     setError(undefined);
     try {
-      setChallenge(await requestCode(email.trim()));
+      setChallenge(await requestCode(email.trim(), registering ? name.trim() : undefined));
       setResendAt(Date.now() + 60000);
       setCode("");
     } catch (failure) {
