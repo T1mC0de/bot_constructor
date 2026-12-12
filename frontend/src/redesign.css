@@ -224,3 +224,278 @@ p {
     grid-template-columns: 1fr;
   }
 }
+
+/* Cabinet screens share the approved warm palette and responsive layout. */
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.product-header .action-row {
+  margin: 0;
+}
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sidebar {
+  align-self: start;
+}
+.sidebar [aria-current="page"] {
+  background: #ffedbe;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.login-page {
+  padding: 40px 18px;
+}
+.login-card {
+  max-width: 470px;
+  margin: 20px auto;
+}
+.login-card h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  letter-spacing: -0.04em;
+}
+.screen-form {
+  display: grid;
+  gap: 16px;
+}
+.screen-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.screen-form .field {
+  gap: 7px;
+}
+.field {
+  min-width: 0;
+}
+.rename-form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.rename-form .field {
+  flex: 1;
+  min-width: 180px;
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.template-choice {
+  display: grid;
+  text-align: left;
+  gap: 12px;
+  align-content: start;
+}
+.template-choice span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.template-choice[aria-pressed="true"] {
+  outline: 2px solid #6c4a0b;
+  background: #ffedbe;
+}
+.bot-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.danger-button {
+  color: #9e2520;
+}
+.confirm-panel {
+  margin-top: 24px;
+}
+.status-pill {
+  display: inline-block;
+  background: #ffedbe;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 14px;
+}
+.success-text {
+  color: #245c41;
+  font-weight: 650;
+}
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.primary-link {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.connection + .connection {
+  margin-top: 20px;
+}
+.connection h2 {
+  font-size: 24px;
+}
+.compact-field {
+  max-width: 280px;
+  margin-block: 16px;
+}
+.order-list {
+  margin-top: 20px;
+}
+.order h2 {
+  font-size: 24px;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.metric h2 {
+  font-size: 16px;
+}
+.metric strong {
+  display: block;
+  font-size: 48px;
+  letter-spacing: -0.05em;
+  margin-top: 8px;
+}
+.metric-grid ~ section {
+  margin: 20px 0;
+}
+.funnel {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.funnel-row {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr) 40px;
+  gap: 12px;
+  align-items: center;
+}
+.funnel-track {
+  background: #f0e9d8;
+  height: 14px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.funnel-track div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 10px;
+}
+.status-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.status-counts dd {
+  font-size: 28px;
+  margin: 0;
+}
+.data-table {
+  overflow-x: auto;
+  margin-top: 16px;
+}
+.data-table table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.data-table th,
+.data-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.order-list .order-header h2 {
+  font-size: 22px;
+}
+.survey h2 {
+  font-size: 22px;
+}
+.survey-heading {
+  margin-bottom: 20px;
+}
+.workspace-main .survey + .primary {
+  margin-top: 4px;
+}
+.ui-card {
+  min-width: 0;
+}
+a:focus-visible,
+select:focus-visible {
+  outline: 2px solid #6c4a0b;
+  outline-offset: 3px;
+}
+@media (max-width: 720px) {
+  .template-grid,
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
+  .metric {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .metric strong {
+    font-size: 36px;
+    margin: 0;
+  }
+  .workspace-main h1 {
+    margin-top: 12px;
+  }
+  .product-header {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 400px) {
+  .status-counts {
+    grid-template-columns: 1fr;
+  }
+  .funnel-row {
+    grid-template-columns: 65px minmax(0, 1fr) 30px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .data-table th,
+  .data-table td {
+    padding: 7px 3px;
+    font-size: 13px;
+  }
+}
+
+.bot-context {
+  font-weight: 700;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.action-row > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

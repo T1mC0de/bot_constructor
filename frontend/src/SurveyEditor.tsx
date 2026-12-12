@@ -87,7 +87,12 @@ type LoadState =
 export default function SurveyEditor({
   initial,
   onSave,
-}: { initial?: Survey; onSave?: (survey: Survey) => void } = {}) {
+  onDirtyChange,
+}: {
+  initial?: Survey;
+  onSave?: (survey: Survey) => Promise<Survey>;
+  onDirtyChange?: (dirty: boolean) => void;
+} = {}) {
   const [load, setLoad] = useState<LoadState>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [greeting, setGreeting] = useState("");
@@ -122,12 +127,14 @@ export default function SurveyEditor({
   }
 
   function changeGreeting(value: string) {
+    onDirtyChange?.(true);
     setGreeting(value);
     setErrors((e) => ({ ...e, greeting: [] }));
     setNotice(null);
   }
 
   function changeQuestion(key: number, text: string) {
+    onDirtyChange?.(true);
     setQuestions((qs) => qs.map((q) => (q.key === key ? { ...q, text } : q)));
     setErrors((e) => ({ ...e, text: { ...e.text, [key]: [] } }));
     setNotice(null);
@@ -136,6 +143,7 @@ export default function SurveyEditor({
   // reorder replaces the list after adding, removing or moving a question.
   // The error about the number of questions may no longer hold, so it goes.
   function reorder(next: QuestionDraft[]) {
+    onDirtyChange?.(true);
     setQuestions(next);
     setErrors((e) => ({ ...e, questions: [] }));
     setNotice(null);
@@ -172,8 +180,8 @@ export default function SurveyEditor({
 
     setSaving(true);
     try {
-      const saved = onSave ? survey : await saveSurvey(survey);
-      onSave?.(saved);
+      const saved = onSave ? await onSave(survey) : await saveSurvey(survey);
+      onDirtyChange?.(false);
       setGreeting(saved.greeting);
       setQuestions(draftsOf(saved));
       setErrors(noErrors);
@@ -289,8 +297,10 @@ export default function SurveyEditor({
                   <textarea
                     rows={2}
                     placeholder="Каждая кнопка с новой строки"
+                    aria-label="Кнопки ответа · необязательно"
                     value={q.options?.join("\n") || ""}
                     onChange={(event) => {
+                      onDirtyChange?.(true);
                       const options = event.target.value.split("\n");
                       setQuestions((current) =>
                         current.map((item) =>

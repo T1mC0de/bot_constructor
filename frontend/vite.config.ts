@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // core has no CORS, so the dev server forwards API requests to it.
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': process.env.API_PROXY_TARGET || 'http://localhost:8081' },
   },
   test: {
     environment: 'jsdom',
