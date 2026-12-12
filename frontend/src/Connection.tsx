@@ -47,6 +47,7 @@ function ConnectionForm({
   const [username, setUsername] = useState(
     initial.bot.username || pendingUsername(initial.connection),
   );
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   useEffect(() => {
@@ -59,7 +60,10 @@ function ConnectionForm({
         if (cancelled) return;
         const latest = await api.bot(bot.id);
         if (cancelled) return;
-        setBot(latest);
+        setBot((current) => ({
+          ...latest,
+          notify_new_orders: current.notify_new_orders,
+        }));
         if (latest.telegram_id) return;
         if (
           next.status === "pending" &&
@@ -87,6 +91,19 @@ function ConnectionForm({
       setConnection(
         await api.connect(bot.id, username.trim().replace(/^@/, "")),
       );
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function notifications(enabled: boolean) {
+    setBusy(true);
+    setError(undefined);
+    setNotice("");
+    try {
+      setBot(await api.updateNotifications(bot.id, enabled));
+      setNotice(enabled ? "Уведомления включены" : "Уведомления выключены");
     } catch (failure) {
       setError(failure);
     } finally {
@@ -197,6 +214,37 @@ function ConnectionForm({
         </section>
       )}
       {bot.status === "active" && <Share api={api} id={bot.id} />}
+      <section className="ui-card connection">
+        <h2>Уведомления о заявках</h2>
+        <label className="notification-setting">
+          <span>
+            <strong>Получать новые заявки в Telegram</strong>
+            <span className="hint">
+              Менеджер пришлёт ответы клиента в ваш личный Telegram.
+            </span>
+          </span>
+          <input
+            className="toggle"
+            type="checkbox"
+            role="switch"
+            aria-label="Получать уведомления о новых заявках"
+            checked={Boolean(bot.notify_new_orders)}
+            disabled={busy || !user.telegram_id}
+            onChange={(event) => void notifications(event.target.checked)}
+          />
+        </label>
+        {!user.telegram_id && (
+          <p className="hint">
+            Подтвердите свой Telegram выше, чтобы включить уведомления.
+          </p>
+        )}
+
+        {notice && (
+          <p role="status" className="notice">
+            {notice}
+          </p>
+        )}
+      </section>
       {error !== undefined && <Failure error={error} />}
     </>
   );

@@ -35,11 +35,11 @@ func (s *Server) templates(w http.ResponseWriter, _ *http.Request, _ User) error
 	return respond(w, 200, map[string]any{"items": templates()})
 }
 
-const botColumns = "id,name,status,username,COALESCE(telegram_id,0),created_at,revision"
+const botColumns = "id,name,status,username,COALESCE(telegram_id,0),created_at,revision,notify_new_orders"
 
 func scanBot(row interface{ Scan(...any) error }) (Bot, error) {
 	var b Bot
-	err := row.Scan(&b.ID, &b.Name, &b.Status, &b.Username, &b.TelegramID, &b.CreatedAt, &b.Revision)
+	err := row.Scan(&b.ID, &b.Name, &b.Status, &b.Username, &b.TelegramID, &b.CreatedAt, &b.Revision, &b.NotifyNewOrders)
 	return b, err
 }
 func (s *Server) owned(r *http.Request, u User) (Bot, error) {
@@ -105,16 +105,40 @@ func (s *Server) bot(w http.ResponseWriter, r *http.Request, u User) error {
 	switch r.Method {
 	case "PATCH":
 		var in struct {
-			Name string `json:"name"`
+			Name            *string `json:"name"`
+			NotifyNewOrders *bool   `json:"notify_new_orders"`
 		}
 		if err = decode(w, r, &in); err != nil {
 			return err
 		}
-		if !validName(in.Name) {
-			return bad("название должно содержать от 1 до 64 символов")
+		if in.Name == nil && in.NotifyNewOrders == nil {
+			return bad("передайте название или настройку уведомлений")
 		}
-		b, err = scanBot(s.db.QueryRowContext(r.Context(), "UPDATE cabinet_bots SET name=$3 WHERE id=$1 AND owner_id=$2 RETURNING "+botColumns, b.ID, u.ID, strings.TrimSpace(in.Name)))
+		if in.Name != nil {
+			if !validName(*in.Name) {
+				return bad("название должно содержать от 1 до 64 символов")
+			}
+			trimmed := strings.TrimSpace(*in.Name)
+			in.Name = &trimmed
+		}
+		if in.NotifyNewOrders != nil && *in.NotifyNewOrders && u.TelegramID == 0 {
+			return conflict("сначала подтвердите Telegram через менеджера")
+		}
+		tx, err := s.db.BeginTx(r.Context(), nil)
 		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		b, err = scanBot(tx.QueryRowContext(r.Context(), "UPDATE cabinet_bots SET name=COALESCE($3,name),notify_new_orders=COALESCE($4,notify_new_orders) WHERE id=$1 AND owner_id=$2 RETURNING "+botColumns, b.ID, u.ID, in.Name, in.NotifyNewOrders))
+		if err != nil {
+			return err
+		}
+		if in.NotifyNewOrders != nil && !*in.NotifyNewOrders {
+			if _, err = tx.ExecContext(r.Context(), "DELETE FROM cabinet_notification_outbox WHERE delivered_at IS NULL AND order_id IN (SELECT id FROM cabinet_orders WHERE bot_id=$1)", b.ID); err != nil {
+				return err
+			}
+		}
+		if err = tx.Commit(); err != nil {
 			return err
 		}
 	case "DELETE":

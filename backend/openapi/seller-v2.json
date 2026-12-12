@@ -1104,7 +1104,7 @@
           "Bots"
         ],
         "summary": "Rename bot",
-        "description": "Owner scoped. Delete removes service data and disconnects webhook, retaining the Telegram account owned by the user. Retry supported.",
+        "description": "Update name and/or notify_new_orders. Enabling notifications requires a linked Telegram account (409 otherwise). Owner scoped. Disabling cancels pending notifications.",
         "responses": {
           "200": {
             "description": "Rename bot",
@@ -3016,14 +3016,16 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "notify_new_orders": {
+            "type": "boolean",
+            "description": "Owner Telegram must be linked before enabling. Disabling cancels pending notifications."
           }
         },
-        "required": [
-          "name"
-        ],
         "example": {
           "name": "Цветы у дома"
-        }
+        },
+        "minProperties": 1
       },
       "Bot": {
         "type": "object",
@@ -3058,6 +3060,11 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          },
+          "notify_new_orders": {
+            "type": "boolean",
+            "default": false,
+            "description": "Send new order notifications to the owner via the manager bot."
           }
         },
         "required": [
@@ -3067,7 +3074,8 @@
           "username",
           "telegram_id",
           "created_at",
-          "revision"
+          "revision",
+          "notify_new_orders"
         ]
       },
       "Link": {

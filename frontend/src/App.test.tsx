@@ -172,3 +172,48 @@ test("expired session returns to login and clears stored credentials", async () 
     expect(screen.getByText("Сессия истекла. Войдите снова.")).toBeVisible(),
   );
 });
+
+test("opening a specific order resumes that order after email login", async () => {
+  window.history.replaceState(null, "", "/#/bots/bot-one/orders/order-one");
+  fetchMock.mockImplementation(async (path) => {
+    const url = String(path);
+    if (url.endsWith("/auth/challenges"))
+      return json(
+        { challenge_id: "c", expires_at: "2099-01-01T00:00:00Z" },
+        202,
+      );
+    if (url.endsWith("/auth/sessions"))
+      return json(
+        {
+          access_token: "s",
+          user: profile,
+          expires_at: "2099-01-01T00:00:00Z",
+        },
+        201,
+      );
+    if (url.endsWith("/me")) return json(profile);
+    if (url.endsWith("/orders/order-one"))
+      return json({
+        id: "order-one",
+        received_at: "2026-12-12T00:00:00Z",
+        tg_user_id: 123,
+        username: "buyer",
+        answers: [
+          { question_id: "q", question_text: "Услуга?", answer: "Печать" },
+        ],
+        status: "new",
+      });
+    return json(bot);
+  });
+  render(<App />);
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText("Электронная почта"),
+    "owner@example.test",
+  );
+  await user.click(screen.getByRole("button", { name: "Получить код" }));
+  await user.type(await screen.findByLabelText("Код из письма"), "123456");
+  await user.click(screen.getByRole("button", { name: "Подтвердить и войти" }));
+  expect(await screen.findByText("Печать")).toBeInTheDocument();
+  expect(window.location.hash).toBe("#/bots/bot-one/orders/order-one");
+});

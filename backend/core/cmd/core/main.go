@@ -62,6 +62,7 @@ func run() error {
 		return errors.New("TOKEN_ENCRYPTION_KEY must be base64")
 	}
 	service := cabinet.New(store.DB(), cabinet.Config{
+		CabinetURL:        os.Getenv("CABINET_URL"),
 		TelegramTransport: os.Getenv("TELEGRAM_TRANSPORT"),
 		ManagerToken:      os.Getenv("TELEGRAM_MANAGER_TOKEN"), ManagerUsername: os.Getenv("TELEGRAM_MANAGER_USERNAME"),
 		ManagerSecret: os.Getenv("TELEGRAM_MANAGER_SECRET"), PublicURL: os.Getenv("PUBLIC_URL"), EncryptionKey: key,
@@ -96,7 +97,9 @@ func run() error {
 	defer stop()
 	pollingDone := make(chan struct{})
 	go func() { defer close(pollingDone); service.RunPolling(signalCtx) }()
-	defer func() { stop(); <-pollingDone }()
+	notificationsDone := make(chan struct{})
+	go func() { defer close(notificationsDone); service.RunNotifications(signalCtx) }()
+	defer func() { stop(); <-pollingDone; <-notificationsDone }()
 	shutdownDone := make(chan error, 1)
 	go func() {
 		<-signalCtx.Done()

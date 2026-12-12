@@ -26,6 +26,7 @@ import (
 )
 
 type Config struct {
+	CabinetURL                                              string
 	TelegramTransport                                       string
 	ManagerToken, ManagerUsername, ManagerSecret, PublicURL string
 	EncryptionKey                                           []byte
@@ -44,13 +45,14 @@ type User struct {
 	TelegramID int64  `json:"telegram_id"`
 }
 type Bot struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Status     string    `json:"status"`
-	Username   string    `json:"username"`
-	TelegramID int64     `json:"telegram_id"`
-	CreatedAt  time.Time `json:"created_at"`
-	Revision   int64     `json:"revision"`
+	NotifyNewOrders bool      `json:"notify_new_orders"`
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	Status          string    `json:"status"`
+	Username        string    `json:"username"`
+	TelegramID      int64     `json:"telegram_id"`
+	CreatedAt       time.Time `json:"created_at"`
+	Revision        int64     `json:"revision"`
 }
 type handler func(http.ResponseWriter, *http.Request, User) error
 type failure struct {

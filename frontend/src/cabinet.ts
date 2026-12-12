@@ -17,6 +17,7 @@ export interface Session {
   user: User;
 }
 export interface Bot {
+  notify_new_orders: boolean;
   id: string;
   name: string;
   status: "draft" | "connected" | "active" | "paused";
@@ -135,6 +136,9 @@ export class CabinetAPI {
   }
   renameBot(id: string, name: string) {
     return this.call<Bot>("PATCH", botPath(id), { name });
+  }
+  updateNotifications(id: string, notify_new_orders: boolean) {
+    return this.call<Bot>("PATCH", botPath(id), { notify_new_orders });
   }
   deleteBot(id: string) {
     return this.call<void>("DELETE", botPath(id));
