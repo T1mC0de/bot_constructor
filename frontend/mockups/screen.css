@@ -114,7 +114,7 @@ button:disabled, input:disabled, textarea:disabled { opacity: .6; }
 main { padding-block: var(--space-6) var(--space-12); }
 .heading, .questions, .notice { margin-bottom: var(--space-4); }
 .heading p, .muted, time, dt { color: var(--muted); }
-.muted, dt, time, .field-error, .fields label { font-size: .875rem; }
+.muted, dt, time, .field-error, .question-field label { font-size: .875rem; }
 
 .card, .notice {
   padding: var(--space-4);
@@ -131,13 +131,7 @@ textarea { min-height: 6rem; margin-top: var(--space-3); resize: vertical; }
 
 .questions ol { margin: var(--space-3) 0 0; padding-left: 1.5rem; }
 .questions > .card { margin-top: var(--space-3); }
-.fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-  gap: var(--space-3);
-}
-
-.fields label { display: block; margin-bottom: var(--space-1); }
+.question-field label { display: block; margin-bottom: var(--space-1); }
 .question-actions, .empty button, .error button { margin-top: var(--space-3); }
 .question-actions button { min-width: var(--control-size-compact); min-height: var(--control-size-compact); }
 
@@ -161,6 +155,24 @@ textarea { min-height: 6rem; margin-top: var(--space-3); resize: vertical; }
 
 .loading { color: var(--muted); }
 
+.mockup-note {
+  width: fit-content;
+  margin-bottom: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.future-panel { max-width: 34rem; }
+.future-field + .future-field, .future-actions, .publication { margin-top: var(--space-4); }
+.future-field label { display: block; margin-bottom: var(--space-1); }
+.future-field input + p { margin-top: var(--space-2); }
+.publication .row { justify-content: space-between; }
+.publication .row + .row { margin-top: var(--space-2); }
+
 @media (max-width: 35em) {
-  .fields { grid-template-columns: minmax(0, 1fr); }
+  .actions .primary { flex-basis: 100%; }
 }
