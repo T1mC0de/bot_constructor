@@ -1,0 +1,20 @@
+name: Local startup
+on:
+  pull_request:
+    paths:
+      - 'dev/local/**'
+      - 'compose.local.yaml'
+      - '.github/workflows/local-start.yml'
+      - 'docs/infrastructure.md'
+      - 'README.md'
+permissions:
+  contents: read
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: ./dev/local/check-start.sh
