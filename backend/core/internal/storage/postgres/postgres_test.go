@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"os"
 	"reflect"
 	"testing"
 	"time"
@@ -13,10 +12,7 @@ import (
 )
 
 func TestPostgreSQLStore(t *testing.T) {
-	dsn := os.Getenv("POSTGRES_STORE_TEST_DSN")
-	if dsn == "" {
-		t.Skip("run dev/postgres-store/check.sh to start isolated PostgreSQL")
-	}
+	dsn := isolatedDSN(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	store, err := Open(ctx, dsn)
@@ -79,6 +75,9 @@ func TestPostgreSQLStore(t *testing.T) {
 		t.Fatalf("answer count after rollback = %d, %v; want 3", count, err)
 	}
 
+	if err := store.db.QueryRowContext(ctx, "SELECT count(*) FROM orders").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("parent rows after rollback: %d %v", count, err)
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
