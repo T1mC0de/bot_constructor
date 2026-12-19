@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"slices"
 
 	"github.com/T1mC0de/bot_constructor/backend/bot/internal/coreapi"
 )
@@ -36,15 +37,26 @@ func NewMemory() *Memory {
 
 func (m *Memory) Get(_ context.Context, chatID int64) (Session, bool, error) {
 	s, ok := m.sessions[chatID]
-	return s, ok, nil
+	return snapshot(s), ok, nil
 }
 
 func (m *Memory) Save(_ context.Context, chatID int64, s Session) error {
-	m.sessions[chatID] = s
+	m.sessions[chatID] = snapshot(s)
 	return nil
 }
 
 func (m *Memory) Delete(_ context.Context, chatID int64) error {
 	delete(m.sessions, chatID)
 	return nil
+}
+
+// snapshot keeps slices owned by the session, even if a cached questionnaire
+// is edited in place or the caller changes a returned keyboard.
+func snapshot(s Session) Session {
+	s.Answers = slices.Clone(s.Answers)
+	s.Survey.Questions = slices.Clone(s.Survey.Questions)
+	for i, q := range s.Survey.Questions {
+		s.Survey.Questions[i].Options = slices.Clone(q.Options)
+	}
+	return s
 }
