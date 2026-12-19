@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -43,6 +44,9 @@ var questionIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 // ParseSurvey decodes a survey from JSON, trims spaces around the texts and
 // validates it. It returns every problem found, not just the first one.
 func ParseSurvey(data []byte) (Survey, []FieldError) {
+	if !utf8.Valid(data) {
+		return Survey{}, []FieldError{{Message: "ожидается JSON в кодировке UTF-8"}}
+	}
 	var s Survey
 	if err := json.Unmarshal(data, &s); err != nil {
 		return Survey{}, []FieldError{{Message: "некорректный JSON: " + err.Error()}}
@@ -67,6 +71,18 @@ func ParseSurvey(data []byte) (Survey, []FieldError) {
 	return s, errs
 }
 
+// Do not strip internal joiners: they also occur in emoji sequences.
+func blank(text string) bool {
+	return strings.TrimFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) ||
+			strings.ContainsRune("\u2800\u115f\u1160\u3164\uffa0", r)
+	}) == ""
+}
+
+func invalidText(text string) bool {
+	return !utf8.ValidString(text) || strings.ContainsRune(text, 0)
+}
+
 // Validate checks the rules of FR-2 and FR-3 and returns all violations.
 func (s Survey) Validate() []FieldError {
 	var errs []FieldError
@@ -75,7 +91,9 @@ func (s Survey) Validate() []FieldError {
 	}
 
 	switch n := utf8.RuneCountInString(strings.TrimSpace(s.Greeting)); {
-	case n == 0:
+	case invalidText(s.Greeting):
+		add("greeting", "недопустимый символ в тексте")
+	case blank(s.Greeting):
 		add("greeting", "обязательное поле")
 	case n > MaxGreetingLen:
 		add("greeting", "не длиннее %d символов, сейчас %d", MaxGreetingLen, n)
@@ -105,14 +123,16 @@ func (s Survey) Validate() []FieldError {
 		options := map[string]bool{}
 		for _, option := range q.Options {
 			option = strings.TrimSpace(option)
-			if option == "" || utf8.RuneCountInString(option) > 100 || options[option] {
+			if blank(option) || invalidText(option) || utf8.RuneCountInString(option) > 100 || options[option] {
 				add(fmt.Sprintf("questions[%d].options", i), "кнопки должны быть уникальными, от 1 до 100 символов")
 			}
 			options[option] = true
 		}
 
 		switch n := utf8.RuneCountInString(strings.TrimSpace(q.Text)); {
-		case n == 0:
+		case invalidText(q.Text):
+			add(fmt.Sprintf("questions[%d].text", i), "недопустимый символ в тексте")
+		case blank(q.Text):
 			add(fmt.Sprintf("questions[%d].text", i), "обязательное поле")
 		case n > MaxQuestionTextLen:
 			add(fmt.Sprintf("questions[%d].text", i), "не длиннее %d символов, сейчас %d", MaxQuestionTextLen, n)
