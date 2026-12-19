@@ -9,6 +9,17 @@ permissions:
   contents: read
 
 jobs:
+  compose:
+    name: Local cabinet (Compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Register via Mailpit and verify persistence after restart
+        run: ./dev/compose/check.sh
+
   backend:
     name: Backend (Go)
     runs-on: ubuntu-latest
