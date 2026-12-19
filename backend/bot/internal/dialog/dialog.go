@@ -64,7 +64,7 @@ func (d *Dialog) Handle(ctx context.Context, msg Message) []string {
 		slog.Error("cannot read session", "chat_id", msg.ChatID, "err", err)
 		return []string{TextError}
 	}
-	if !ok {
+	if !ok || len(s.Answers) >= len(s.Survey.Questions) {
 		return []string{TextPressStart}
 	}
 
@@ -107,7 +107,7 @@ func (d *Dialog) Handle(ctx context.Context, msg Message) []string {
 // start begins a new run; a previous run in this chat is replaced.
 func (d *Dialog) start(ctx context.Context, chatID int64) []string {
 	survey, err := d.backend.GetSurvey(ctx)
-	if err != nil {
+	if err != nil || len(survey.Questions) == 0 {
 		slog.Warn("cannot start survey", "chat_id", chatID, "err", err)
 		if err := d.sessions.Delete(ctx, chatID); err != nil {
 			slog.Error("cannot delete session", "chat_id", chatID, "err", err)
