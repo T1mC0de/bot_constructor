@@ -16,13 +16,28 @@ export function charCount(s: string): number {
   return [...s].length;
 }
 
+// Go strings.TrimSpace uses the Unicode White_Space set.
+function trimSpace(value: string) {
+  return value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+}
+
+function blank(value: string) {
+  return /^[\p{White_Space}\p{Cf}\u2800\u115f\u1160\u3164\uffa0]*$/u.test(value);
+}
+
+function invalidText(value: string) {
+  return value.includes("\0") || /\p{Cs}/u.test(value);
+}
+
 // validateSurvey returns every problem in the survey, not just the first one.
 export function validateSurvey(s: Survey): FieldError[] {
   const errs: FieldError[] = [];
   const add = (field: string, message: string) => errs.push({ field, message });
 
-  const greetingLen = charCount(s.greeting.trim());
-  if (greetingLen === 0) {
+  const greetingLen = charCount(trimSpace(s.greeting));
+  if (invalidText(s.greeting)) {
+    add("greeting", "недопустимый символ в тексте");
+  } else if (blank(s.greeting)) {
     add("greeting", "обязательное поле");
   } else if (greetingLen > MAX_GREETING_LEN) {
     add(
@@ -55,9 +70,9 @@ export function validateSurvey(s: Survey): FieldError[] {
     if (
       options.length > 10 ||
       options.some(
-        (option) => !option.trim() || charCount(option.trim()) > 100,
+        (option) => invalidText(option) || blank(option) || charCount(trimSpace(option)) > 100,
       ) ||
-      new Set(options.map((option) => option.trim())).size !== options.length
+      new Set(options.map(trimSpace)).size !== options.length
     ) {
       add(
         `questions[${i}].options`,
@@ -65,8 +80,10 @@ export function validateSurvey(s: Survey): FieldError[] {
       );
     }
 
-    const textLen = charCount(q.text.trim());
-    if (textLen === 0) {
+    const textLen = charCount(trimSpace(q.text));
+    if (invalidText(q.text)) {
+      add(`questions[${i}].text`, "недопустимый символ в тексте");
+    } else if (blank(q.text)) {
       add(`questions[${i}].text`, "обязательное поле");
     } else if (textLen > MAX_QUESTION_TEXT_LEN) {
       add(
