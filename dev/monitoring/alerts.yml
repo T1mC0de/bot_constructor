@@ -1,0 +1,26 @@
+groups:
+  - name: cabinet
+    interval: 30s
+    rules:
+      - alert: CoreUnavailable
+        expr: (max(up{job="core"}) or vector(0)) == 0
+        for: 2m
+      - alert: DatabaseUnavailable
+        expr: ((min(cabinet_db_ready{job="core"}) or vector(0)) == 0) and (max(up{job="core"}) == 1)
+        for: 1m
+      - alert: PollingStalled
+        expr: |
+          (max(cabinet_polling_enabled{job="core"}) == 1)
+          unless (time() - min(cabinet_polling_oldest_success_seconds{job="core"}) < 120)
+        for: 1m
+      - alert: CabinetErrors
+        expr: |
+          (sum(rate(cabinet_http_requests_total{job="core",class="5xx"}[5m]))
+            / sum(rate(cabinet_http_requests_total{job="core"}[5m])) > 0.05)
+          and (sum(increase(cabinet_http_requests_total{job="core"}[5m])) >= 20)
+        for: 5m
+      - alert: SlowCabinet
+        expr: |
+          (histogram_quantile(0.95, sum by (le) (rate(cabinet_http_duration_seconds_bucket{job="core"}[5m]))) > 1)
+          and (sum(increase(cabinet_http_duration_seconds_bucket{job="core",le="+Inf"}[5m])) >= 20)
+        for: 5m
