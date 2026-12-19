@@ -48,8 +48,11 @@ docker exec "$container" psql -X -U bot_test -d bot_constructor_test -v ON_ERROR
 docker exec -i -e 'PGOPTIONS=-c search_path=import_smoke' "$container" \
   psql -X -U bot_test -d bot_constructor_test -v ON_ERROR_STOP=1 -1 \
   < core/migrations/000001_store.up.sql
+docker exec -i -e 'PGOPTIONS=-c search_path=import_smoke' "$container" \
+  psql -X -U bot_test -d bot_constructor_test -v ON_ERROR_STOP=1 -1 \
+  < core/migrations/000002_order_status.up.sql
 DATABASE_URL="postgres://bot_test:local-test-only@$address/bot_constructor_test?sslmode=disable&search_path=import_smoke" \
   SURVEY_FILE=core/examples/survey_v1.json ORDERS_FILE=core/examples/orders_v1.json \
   go run ./core/cmd/core import-json
 test "$(docker exec "$container" psql -X -U bot_test -d bot_constructor_test -Atqc \
-  'SELECT order_id FROM import_smoke.order_answers')" = 41
+  "SELECT order_id FROM import_smoke.order_answers a JOIN import_smoke.orders o ON o.id=a.order_id WHERE o.status='new'")" = 41

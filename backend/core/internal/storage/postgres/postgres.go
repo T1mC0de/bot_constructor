@@ -34,6 +34,9 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 		SELECT to_regclass('surveys') IS NOT NULL
 		   AND to_regclass('orders') IS NOT NULL
 		   AND to_regclass('order_answers') IS NOT NULL
+           AND EXISTS (SELECT 1 FROM pg_attribute
+                       WHERE attrelid = to_regclass('orders') AND attname = 'status'
+                         AND NOT attisdropped)
 	`).Scan(&ready)
 	if err != nil {
 		db.Close()
