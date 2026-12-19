@@ -14,7 +14,16 @@ for migration in "$root"/backend/core/migrations/*.up.sql; do
 done
 address=$(docker port "$container" 5432/tcp)
 cd "$root/backend"
-POSTGRES_STORE_TEST_DSN="postgres://bot_test:local-test-only@$address/cabinet_test?sslmode=disable"  go test -count=1 -race -v ./core/internal/cabinet
+export POSTGRES_STORE_TEST_DSN="postgres://bot_test:local-test-only@$address/cabinet_test?sslmode=disable"
+if [ -n "${CABINET_REPORT:-}" ]; then
+  go test -count=1 -race -json ./core/internal/cabinet > "$CABINET_REPORT" || {
+    cat "$CABINET_REPORT"
+    exit 1
+  }
+  python3 "$root/dev/ci/check_report.py" cabinet "$CABINET_REPORT"
+else
+  go test -count=1 -race -v ./core/internal/cabinet
+fi
 # Verify reversible schema changes without touching the old v1 tables.
 docker exec -i "$container" psql -X -U bot_test -d cabinet_test -v ON_ERROR_STOP=1 -1 < core/migrations/000004_order_notifications.down.sql
 docker exec -i "$container" psql -X -U bot_test -d cabinet_test -v ON_ERROR_STOP=1 -1  < core/migrations/000003_cabinet.down.sql

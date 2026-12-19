@@ -30,6 +30,8 @@ jobs:
       - name: Check PostgreSQL Store
         run: ../dev/postgres-store/check.sh
       - name: Check cabinet API with PostgreSQL
+        env:
+          CABINET_REPORT: ${{ runner.temp }}/cabinet-tests.json
         run: ../dev/cabinet/check.sh
       - name: Vet and build
         run: make lint build
@@ -38,7 +40,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: go-test-report
-          path: ${{ runner.temp }}/go-tests.json
+          path: |
+            ${{ runner.temp }}/go-tests.json
+            ${{ runner.temp }}/cabinet-tests.json
+          if-no-files-found: error
           retention-days: 7
 
   frontend:
@@ -61,6 +66,8 @@ jobs:
         run: npm ci
       - name: Test
         run: npm test -- --reporter=default --reporter=junit --outputFile.junit=vitest-junit.xml
+      - name: Verify executed Vitest cases
+        run: python3 ../dev/ci/check_report.py vitest vitest-junit.xml
       - name: Lint
         run: npm run lint
       - name: Build
@@ -71,4 +78,5 @@ jobs:
         with:
           name: vitest-report
           path: frontend/vitest-junit.xml
+          if-no-files-found: error
           retention-days: 7
