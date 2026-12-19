@@ -105,7 +105,13 @@ export async function request<T>(
 
   // Error responses of core are JSON, but a proxy in between may answer with
   // an empty or HTML body, so parsing must not fail the whole request.
-  const data: unknown = await res.json().catch(() => null);
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => {
+    if (res.ok) {
+      throw new ApiError(res.status, "Сервер прислал неполный ответ. Повторите попытку.");
+    }
+    return null;
+  });
   if (!res.ok) {
     throw errorFromResponse(res.status, data);
   }
