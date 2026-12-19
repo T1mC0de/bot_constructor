@@ -23,10 +23,14 @@ sql() {
   docker exec -i "$db" psql -X -U bot_test -d "$case_db" -Atq -v ON_ERROR_STOP=1 "$@"
 }
 migrate() {
-  docker run --rm --network "container:$db" \
-    --mount "type=bind,source=$source_dir,target=/migrations,readonly" \
-    migrate/migrate:v4.19.1 -path /migrations \
-    -database "postgres://bot_test:local-test-only@127.0.0.1:5432/$case_db?sslmode=disable" "$@"
+  # Stream the SQL snapshot: the Docker daemon may not share the checkout path.
+  COPYFILE_DISABLE=1 tar -C "$source_dir" -cf - . |
+    docker run --rm -i --network "container:$db" --entrypoint /bin/sh \
+      migrate/migrate:v4.19.1 -ec '
+        mkdir /tmp/migrations
+        tar -xf - -C /tmp/migrations
+        exec migrate -path /tmp/migrations "$@"
+      ' sh -database "postgres://bot_test:local-test-only@127.0.0.1:5432/$case_db?sslmode=disable" "$@"
 }
 expect() {
   actual=$(sql -c "$1")
@@ -72,10 +76,14 @@ SQL
       ;;
     broken)
       source_dir="$root/dev/migrations/invalid"
-      if migrate up; then echo 'invalid migration succeeded' >&2; exit 1; fi
+      if output=$(migrate up 2>&1); then echo 'invalid migration succeeded' >&2; exit 1; fi
+      printf '%s\n' "$output"
+      case "$output" in *'division by zero'*) ;; *) exit 1 ;; esac
       expect "SELECT version,dirty FROM schema_migrations" '1|t'
       expect "SELECT to_regclass('partial_write') IS NULL" t
-      if migrate up; then echo 'dirty database accepted' >&2; exit 1; fi
+      if output=$(migrate up 2>&1); then echo 'dirty database accepted' >&2; exit 1; fi
+      printf '%s\n' "$output"
+      case "$output" in *'Dirty database version 1'*) ;; *) exit 1 ;; esac
       ;;
   esac
   echo "PASS: $case_db"
