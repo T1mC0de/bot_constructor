@@ -40,11 +40,15 @@ func (s *Store) Import(ctx context.Context, survey *model.Survey, orders []model
 		if order.ID <= 0 || order.ID == math.MaxInt64 {
 			return fmt.Errorf("cannot import order with ID %d", order.ID)
 		}
+		status := order.Status
+		if status == "" {
+			status = model.OrderStatusNew
+		}
 		username, _ := json.Marshal(order.Username)
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO orders (id, received_at, telegram_user_id, username, has_answers)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5)
-		`, order.ID, order.ReceivedAt, order.TelegramUserID, string(username), order.Answers != nil)
+			INSERT INTO orders (id, received_at, telegram_user_id, username, has_answers, status)
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, $3, $4, $5, $6)
+		`, order.ID, order.ReceivedAt, order.TelegramUserID, string(username), order.Answers != nil, status)
 		if err != nil {
 			return fmt.Errorf("import order %d: %w", order.ID, err)
 		}

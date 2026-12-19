@@ -46,6 +46,12 @@ func TestPostgreSQLStore(t *testing.T) {
 	if _, err := store.GetSurvey(ctx); !errors.Is(err, storage.ErrNoSurvey) {
 		t.Fatalf("failed import left a survey behind: %v", err)
 	}
+	invalid := legacy
+	invalid.Status = "unknown"
+	if err := store.Import(ctx, &survey, []model.Order{invalid}); err == nil {
+		t.Fatal("unknown status accepted")
+	}
+	legacy.Status = model.OrderStatusDone
 	if err := store.Import(ctx, &survey, []model.Order{legacy}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +96,7 @@ func TestPostgreSQLStore(t *testing.T) {
 	if actual, err := reopened.GetSurvey(ctx); err != nil || !reflect.DeepEqual(actual, survey) {
 		t.Fatalf("survey after reopening = %+v, %v; want %+v", actual, err, survey)
 	}
-	legacy.Status = model.OrderStatusNew
+
 	if actual, err := reopened.ListOrders(ctx); err != nil || !reflect.DeepEqual(actual, []model.Order{legacy, now}) {
 		t.Fatalf("orders after reopening = %+v, %v; want original and new order", actual, err)
 	}
