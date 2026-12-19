@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -98,6 +99,11 @@ func (s *Server) connection(w http.ResponseWriter, r *http.Request, u User) erro
 	return respond(w, 200, map[string]any{"status": status, "url": link, "expires_at": expires})
 }
 func (s *Server) telegram(ctx context.Context, token, method string, body any, result any) error {
+	return s.telegramCall(ctx, token, method, body, result, nil)
+}
+
+// telegramCall optionally reports Telegram's numeric error code, never its credential-bearing URL.
+func (s *Server) telegramCall(ctx context.Context, token, method string, body any, result any, code *int) error {
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return err
@@ -113,10 +119,20 @@ func (s *Server) telegram(ctx context.Context, token, method string, body any, r
 	}
 	defer response.Body.Close()
 	var envelope struct {
-		OK     bool            `json:"ok"`
-		Result json.RawMessage `json:"result"`
+		OK        bool            `json:"ok"`
+		ErrorCode int             `json:"error_code"`
+		Result    json.RawMessage `json:"result"`
 	}
-	if err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&envelope); err != nil || !envelope.OK || response.StatusCode != 200 {
+	if err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&envelope); err != nil {
+		return unavailable()
+	}
+	if !envelope.OK || response.StatusCode != 200 {
+		if code != nil {
+			*code = envelope.ErrorCode
+			if *code == 0 {
+				*code = response.StatusCode
+			}
+		}
 		return unavailable()
 	}
 	if result != nil {
@@ -197,17 +213,36 @@ func (s *Server) managerUpdate(w http.ResponseWriter, r *http.Request, _ User) e
 		if err != nil {
 			return err
 		}
+		// A rejected old link is a completed update, not a reason to block all newer events.
+		if _, err = tx.ExecContext(r.Context(), "SELECT pg_advisory_xact_lock($1)", message.From.ID); err != nil {
+			return err
+		}
+		var taken bool
+		if err = tx.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM cabinet_users WHERE telegram_id=$1 AND id<>$2)", message.From.ID, owner).Scan(&taken); err != nil {
+			return err
+		}
+		if taken {
+			if err = tx.Commit(); err != nil {
+				return err
+			}
+			slog.Warn("Telegram link rejected: identity already bound", "update_id", update.UpdateID)
+			return respond(w, 200, nil)
+		}
 		// Rebinding cannot silently move an established identity to a different person.
 		result, err := tx.ExecContext(r.Context(), "UPDATE cabinet_users SET telegram_id=$2 WHERE id=$1 AND (telegram_id IS NULL OR telegram_id=$2)", owner, message.From.ID)
 		if err != nil {
-			return conflict("Telegram уже связан с другим аккаунтом")
+			return err
 		}
 		count, err := result.RowsAffected()
 		if err != nil {
 			return err
 		}
 		if count == 0 {
-			return conflict("аккаунт уже связан с другим Telegram")
+			if err = tx.Commit(); err != nil {
+				return err
+			}
+			slog.Warn("Telegram link rejected: account already bound", "update_id", update.UpdateID)
+			return respond(w, 200, nil)
 		}
 		if err = s.telegram(r.Context(), s.config.ManagerToken, "sendMessage", map[string]any{"chat_id": message.Chat.ID, "text": "Telegram подтверждён. Вернитесь в конструктор и создайте бота."}, nil); err != nil {
 			return err
@@ -232,7 +267,17 @@ func (s *Server) managerUpdate(w http.ResponseWriter, r *http.Request, _ User) e
 		}
 		if err == nil {
 			var token string
-			if err = s.telegram(r.Context(), s.config.ManagerToken, "getManagedBotToken", map[string]any{"user_id": managed.Bot.ID}, &token); err != nil {
+			var telegramCode int
+			if err = s.telegramCall(r.Context(), s.config.ManagerToken, "getManagedBotToken", map[string]any{"user_id": managed.Bot.ID}, &token, &telegramCode); err != nil {
+				if telegramCode == 400 || telegramCode == 403 || telegramCode == 404 {
+					// The bot may have been deleted, transferred or removed from this manager since the update.
+					// Keep the current pending connection so a newer valid event can finish it.
+					if err = tx.Commit(); err != nil {
+						return err
+					}
+					slog.Warn("Managed bot event skipped: access no longer available", "update_id", update.UpdateID, "telegram_code", telegramCode)
+					return respond(w, 200, nil)
+				}
 				return err
 			}
 			encrypted, err := s.seal(token)
