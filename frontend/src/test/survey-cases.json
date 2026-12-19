@@ -1,0 +1,7 @@
+[
+  {"name":"unicode", "survey":{"greeting":" Привет 🌷 ","questions":[{"id":"q-1","text":" Цвет? ","options":["Белый","Розовый"]}]},"fields":[]},
+  {"name":"empty", "survey":{"greeting":"\t","questions":[]},"fields":["greeting","questions"]},
+  {"name":"duplicate id", "survey":{"greeting":"Hi","questions":[{"id":"a","text":"1"},{"id":"a","text":"2"}]},"fields":["questions[1].id"]},
+  {"name":"duplicate after trim", "survey":{"greeting":"Hi","questions":[{"id":"a","text":"1","options":["Да"," Да "]}]},"fields":["questions[0].options"]},
+  {"name":"invalid id and text", "survey":{"greeting":"Hi","questions":[{"id":"а б","text":"\n"}]},"fields":["questions[0].id","questions[0].text"]}
+]
