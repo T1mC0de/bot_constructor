@@ -5,6 +5,7 @@ package dialog
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -25,6 +26,7 @@ const (
 	TextEmptyAnswer = "Это обязательный вопрос, напишите ответ."
 	TextTooLong     = "Ответ слишком длинный — максимум 1000 символов."
 	TextNotText     = "Пожалуйста, ответьте текстом."
+	TextRejected    = "Заявка не принята. Начните заново с /start."
 	TextSaveFailed  = "Не удалось сохранить заявку. Отправьте последний ответ ещё раз."
 	TextError       = "Что-то пошло не так. Попробуйте ещё раз."
 )
@@ -96,6 +98,10 @@ func (d *Dialog) Handle(ctx context.Context, msg Message) []string {
 	if err != nil {
 		// The session is not saved with the last answer, so the buyer can send it again.
 		slog.Error("cannot save order", "chat_id", msg.ChatID, "err", err)
+		var status *coreapi.StatusError
+		if errors.As(err, &status) && (status.Code == 400 || status.Code == 422) {
+			return []string{TextRejected}
+		}
 		return []string{TextSaveFailed}
 	}
 	if err := d.sessions.Delete(ctx, msg.ChatID); err != nil {
@@ -111,6 +117,10 @@ func (d *Dialog) start(ctx context.Context, chatID int64) []string {
 		slog.Warn("cannot start survey", "chat_id", chatID, "err", err)
 		if err := d.sessions.Delete(ctx, chatID); err != nil {
 			slog.Error("cannot delete session", "chat_id", chatID, "err", err)
+		}
+		var status *coreapi.StatusError
+		if errors.As(err, &status) && status.Code != 404 || errors.Is(err, context.DeadlineExceeded) {
+			return []string{TextError}
 		}
 		return []string{TextNoSurvey}
 	}

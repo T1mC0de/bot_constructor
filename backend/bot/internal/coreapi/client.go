@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -44,21 +45,33 @@ type Client struct {
 }
 
 func New(url string) *Client {
-	return &Client{url: url, http: &http.Client{Timeout: 10 * time.Second}}
+	return &Client{url: url, http: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 // GetSurvey returns the current survey.
 func (c *Client) GetSurvey(ctx context.Context) (Survey, error) {
 	var survey Survey
 	err := c.call(ctx, http.MethodGet, "/api/v1/survey", nil, &survey)
-	return survey, err
+	if err != nil {
+		return Survey{}, err
+	}
+	if len(survey.Questions) == 0 {
+		return Survey{}, errors.New("core returned an empty survey")
+	}
+	return survey, nil
 }
 
 // CreateOrder saves the order; core returns it with the number assigned.
 func (c *Client) CreateOrder(ctx context.Context, order Order) (Order, error) {
 	var created Order
 	err := c.call(ctx, http.MethodPost, "/api/v1/orders", order, &created)
-	return created, err
+	if err != nil {
+		return Order{}, err
+	}
+	if created.ID <= 0 {
+		return Order{}, errors.New("core returned no order ID")
+	}
+	return created, nil
 }
 
 // call sends in as JSON (if not nil) and decodes the JSON response into out.
@@ -82,12 +95,28 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		var e struct {
-			Error string `json:"error"`
-		}
-		json.NewDecoder(resp.Body).Decode(&e)
-		return fmt.Errorf("%s %s: %s %s", method, path, resp.Status, e.Error)
+	expected := http.StatusOK
+	if method == http.MethodPost {
+		expected = http.StatusCreated
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	if resp.StatusCode != expected {
+		return &StatusError{Code: resp.StatusCode}
+	}
+	const limit = 1 << 20
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > limit {
+		return errors.New("core response too large")
+	}
+	if err = json.Unmarshal(data, out); err != nil {
+		return errors.New("invalid JSON response from core")
+	}
+	return nil
 }
+
+// StatusError deliberately excludes the response body and request details.
+type StatusError struct{ Code int }
+
+func (e *StatusError) Error() string { return fmt.Sprintf("core returned HTTP %d", e.Code) }
