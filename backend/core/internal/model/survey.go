@@ -81,7 +81,16 @@ func (s Survey) Validate() []FieldError {
 		add("greeting", "не длиннее %d символов, сейчас %d", MaxGreetingLen, n)
 	}
 
-	switch n := len(s.Questions); {
+	return append(errs, ValidateQuestions(s.Questions)...)
+}
+
+// ValidateQuestions also applies to the question snapshot of a completed order.
+func ValidateQuestions(questions []Question) []FieldError {
+	var errs []FieldError
+	add := func(field, format string, args ...any) {
+		errs = append(errs, FieldError{Field: field, Message: fmt.Sprintf(format, args...)})
+	}
+	switch n := len(questions); {
 	case n == 0:
 		add("questions", "нужен хотя бы один вопрос")
 	case n > MaxQuestions:
@@ -89,7 +98,7 @@ func (s Survey) Validate() []FieldError {
 	}
 
 	seen := map[string]bool{}
-	for i, q := range s.Questions {
+	for i, q := range questions {
 		switch {
 		case q.ID == "":
 			add(fmt.Sprintf("questions[%d].id", i), "обязательное поле")
