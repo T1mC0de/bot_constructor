@@ -151,7 +151,9 @@ func TestCreateOrderBadJSON(t *testing.T) {
 
 func TestOrderStatusPersists(t *testing.T) {
 	a := newTestAPI(t)
-	a.request("POST", "/api/v1/orders", `{"tg_user_id":7,"username":"anna","answers":[]}`)
+	if rec := a.request("POST", "/api/v1/orders", validOrderJSON); rec.Code != 201 {
+		t.Fatal(rec.Body.String())
+	}
 	for _, status := range []string{"in_progress", "done", "new"} {
 		response := a.request("PATCH", "/api/v1/orders/1", `{"status":"`+status+`"}`)
 		if response.Code != http.StatusNoContent {

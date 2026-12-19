@@ -3,12 +3,15 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/T1mC0de/bot_constructor/backend/core/internal/model"
 	"github.com/T1mC0de/bot_constructor/backend/core/internal/storage"
@@ -36,8 +39,8 @@ func (s *server) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Status string `json:"status"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "некорректный JSON: "+err.Error(), nil)
+	if err := decodeObject(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "некорректный JSON или превышен лимит 1 МиБ", nil)
 		return
 	}
 	if body.Status != model.OrderStatusNew && body.Status != model.OrderStatusInProgress && body.Status != model.OrderStatusDone {
@@ -109,8 +112,12 @@ func (s *server) listOrders(w http.ResponseWriter, r *http.Request) {
 // The core assigns the order number and the time.
 func (s *server) createOrder(w http.ResponseWriter, r *http.Request) {
 	var order model.Order
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&order); err != nil {
-		writeError(w, http.StatusBadRequest, "некорректный JSON: "+err.Error(), nil)
+	if err := decodeObject(w, r, &order); err != nil {
+		writeError(w, http.StatusBadRequest, "некорректный JSON или превышен лимит 1 МиБ", nil)
+		return
+	}
+	if !validOrder(order) {
+		writeError(w, http.StatusBadRequest, "укажите покупателя и непустые ответы на вопросы анкеты", nil)
 		return
 	}
 	order, err := s.store.CreateOrder(r.Context(), order)
@@ -140,4 +147,32 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(v)
+}
+
+func decodeObject(w http.ResponseWriter, r *http.Request, target any) error {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	if !utf8.Valid(data) || !json.Valid(data) {
+		return errors.New("invalid JSON")
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode(target)
+}
+
+// Validate the buyer's snapshot. The current survey may have changed.
+func validOrder(o model.Order) bool {
+	if o.TelegramUserID <= 0 || len(o.Answers) == 0 || len(o.Answers) > model.MaxQuestions {
+		return false
+	}
+	snapshot := make([]model.Question, 0, len(o.Answers))
+	for _, a := range o.Answers {
+		if strings.TrimSpace(a.Answer) == "" || utf8.RuneCountInString(a.Answer) > 1000 || strings.ContainsRune(a.Answer, 0) {
+			return false
+		}
+		snapshot = append(snapshot, model.Question{ID: a.QuestionID, Text: a.QuestionText})
+	}
+	return len(model.ValidateQuestions(snapshot)) == 0
 }
