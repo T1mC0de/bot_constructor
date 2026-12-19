@@ -16,5 +16,12 @@ LOCAL_MAIL_PORT=8025
 LOCAL_SWAGGER_PORT=8082
 CONFIG
 fi
-docker compose --env-file .env.local -f compose.local.yaml up --build --wait
-printf '%s\n' 'API defaults to http://localhost:8081; local mailbox defaults to http://localhost:8025.' 'Swagger UI defaults to http://localhost:8082.' 'Frontend defaults to http://localhost:8080.'  'Telegram: fill TELEGRAM_MANAGER_TOKEN and TELEGRAM_MANAGER_USERNAME in .env.local, then run this script again.'
+compose() {
+  docker compose --env-file .env.local -f compose.local.yaml "$@"
+}
+compose up --build --wait
+printf 'Кабинет   http://%s\n' "$(compose port web 8080)"
+printf 'Почта     http://%s\n' "$(compose port mailpit 8025)"
+printf 'API       http://%s\n' "$(compose port core 8080)"
+printf 'Swagger   http://%s\n' "$(compose port swagger 8080)"
+printf '%s\n' 'Telegram: fill TELEGRAM_MANAGER_TOKEN and TELEGRAM_MANAGER_USERNAME in .env.local, then run this script again.'
