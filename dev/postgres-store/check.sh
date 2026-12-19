@@ -38,7 +38,12 @@ docker exec -i "$container" psql -X -U bot_test -d bot_constructor_test -v ON_ER
   < core/migrations/000001_store.up.sql
 docker exec -i "$container" psql -X -U bot_test -d bot_constructor_test -v ON_ERROR_STOP=1 -1 \
   < core/migrations/000002_order_status.up.sql
+docker exec "$container" createdb -U bot_test store_fault_test
+for migration in core/migrations/000001_store.up.sql core/migrations/000002_order_status.up.sql; do
+  docker exec -i "$container" psql -X -U bot_test -d store_fault_test -v ON_ERROR_STOP=1 -1 < "$migration"
+done
 address=$(docker port "$container" 5432/tcp)
+POSTGRES_FAULT_TEST_DSN="postgres://bot_test:local-test-only@$address/store_fault_test?sslmode=disable" \
 POSTGRES_STORE_TEST_DSN="postgres://bot_test:local-test-only@$address/bot_constructor_test?sslmode=disable" \
   go test -count=1 -race -v ./core/internal/storage/postgres
 
