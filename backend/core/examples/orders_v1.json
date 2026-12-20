@@ -1,0 +1,15 @@
+[
+  {
+    "id": 41,
+    "received_at": "2026-12-12T12:00:00Z",
+    "tg_user_id": 123,
+    "username": "sample_buyer",
+    "answers": [
+      {
+        "question_id": "date",
+        "question_text": "На какую дату нужен заказ?",
+        "answer": "20 декабря"
+      }
+    ]
+  }
+]

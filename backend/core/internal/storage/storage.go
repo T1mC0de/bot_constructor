@@ -1,6 +1,6 @@
 // Package storage describes how core keeps the survey and the orders.
-// The rest of core works only with the Store interface, so the JSON files
-// (package jsonfile) can be replaced with a database without touching the API.
+// The API uses the Store interface. PostgreSQL backs the running core, and
+// the JSON file adapter reads snapshots for import and existing tests.
 package storage
 
 import (
