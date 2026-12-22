@@ -256,8 +256,13 @@ button.primary:hover:not(:disabled) {
   font-size: var(--text-small);
 }
 
-.survey h2 {
-  margin-top: var(--space-6);
+.survey-heading {
+  margin-bottom: var(--space-4);
+}
+
+.survey h3 {
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-heading);
 }
 
 .survey .hint {
@@ -274,12 +279,6 @@ button.primary:hover:not(:disabled) {
 
 .question {
   padding: var(--space-3);
-}
-
-.question-fields {
-  display: grid;
-  grid-template-columns: 1fr 3fr;
-  gap: var(--space-2);
 }
 
 .question-actions {
@@ -358,7 +357,7 @@ button.primary:hover:not(:disabled) {
     flex-wrap: wrap;
   }
 
-  .question-fields {
-    grid-template-columns: 1fr;
+  .form-actions .primary {
+    flex-basis: 100%;
   }
 }

@@ -27,11 +27,11 @@ describe('validateSurvey', () => {
     ['valid', () => {}, ''],
     ['no greeting', (s) => (s.greeting = ''), 'greeting'],
     ['greeting of spaces', (s) => (s.greeting = '  \n '), 'greeting'],
-    ['greeting 1000 chars', (s) => (s.greeting = 'я'.repeat(1000)), ''],
-    ['greeting 1001 chars', (s) => (s.greeting = 'я'.repeat(1001)), 'greeting'],
-    ['greeting 1000 chars and spaces around', (s) => (s.greeting = `  ${'я'.repeat(1000)}\n`), ''],
-    ['greeting 1000 emoji', (s) => (s.greeting = '🎂'.repeat(1000)), ''],
-    ['greeting 1001 emoji', (s) => (s.greeting = '🎂'.repeat(1001)), 'greeting'],
+    ['greeting 500 chars', (s) => (s.greeting = 'я'.repeat(500)), ''],
+    ['greeting 501 chars', (s) => (s.greeting = 'я'.repeat(501)), 'greeting'],
+    ['greeting 500 chars and spaces around', (s) => (s.greeting = `  ${'я'.repeat(500)}\n`), ''],
+    ['greeting 500 emoji', (s) => (s.greeting = '🎂'.repeat(500)), ''],
+    ['greeting 501 emoji', (s) => (s.greeting = '🎂'.repeat(501)), 'greeting'],
     ['no questions', (s) => (s.questions = []), 'questions'],
     ['20 questions', (s) => (s.questions = manyQuestions(20)), ''],
     ['21 questions', (s) => (s.questions = manyQuestions(21)), 'questions'],
@@ -66,7 +66,7 @@ describe('validateSurvey', () => {
 
   test('messages are the same as in core', () => {
     const errs = validateSurvey({
-      greeting: 'я'.repeat(1001),
+      greeting: 'я'.repeat(501),
       questions: [
         { id: 'date', text: '' },
         { id: 'date', text: 'ж'.repeat(301) },
@@ -74,7 +74,7 @@ describe('validateSurvey', () => {
       ],
     })
     expect(errs).toEqual([
-      { field: 'greeting', message: 'не длиннее 1000 символов, сейчас 1001' },
+      { field: 'greeting', message: 'не длиннее 500 символов, сейчас 501' },
       { field: 'questions[0].text', message: 'обязательное поле' },
       { field: 'questions[1].id', message: 'id "date" уже есть в анкете' },
       { field: 'questions[1].text', message: 'не длиннее 300 символов, сейчас 301' },
