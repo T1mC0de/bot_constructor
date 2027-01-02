@@ -7,7 +7,35 @@
 - `backend/core` — API для продавцов: загрузка анкеты, список заявок. Данные хранятся в PostgreSQL.
 - `backend/bot` — Telegram-бот: задаёт вопросы анкеты и отправляет заявку в core.
 
-## Запуск
+## Запуск через Docker Compose
+
+Нужны Docker и Docker Compose v2. Скопируйте пример и укажите в корневом
+`.env` локальный пароль PostgreSQL. Его можно получить командой
+`openssl rand -hex 24`.
+
+```bash
+cp .env.compose.example .env
+# Заполните POSTGRES_PASSWORD в .env
+docker compose up --build --wait
+```
+
+Кабинет доступен на [localhost:8080](http://127.0.0.1:8080). Проверка готовности
+находится по адресу [localhost:8080/healthz](http://127.0.0.1:8080/healthz).
+Если порт занят, задайте `WEB_PORT` в корневом `.env`. PostgreSQL и core доступны
+внутри сети Compose, а Nginx отдаёт сборку фронтенда и направляет `/api/`
+в core. Compose применяет миграции после готовности базы.
+
+Чтобы запустить и Telegram-бота, добавьте `TELEGRAM_BOT_TOKEN` в корневой
+`.env` и выполните `docker compose --profile telegram up --build --wait`.
+Обычный запуск позволяет пользоваться кабинетом без токена.
+
+`docker compose down` останавливает сервисы, сохраняя данные в томе PostgreSQL.
+Для проверки запуска, записи анкеты и заявки и их сохранности после
+перезапуска выполните `./dev/compose/check.sh`. Этот сценарий использует
+собственный Compose-проект, случайный локальный порт и отдельный том, который
+удаляет при завершении.
+
+## Запуск без Docker Compose
 
 Создайте базу PostgreSQL, задайте `DATABASE_URL` и примените миграции из корня
 репозитория установленной командой [golang-migrate](https://github.com/golang-migrate/migrate).
